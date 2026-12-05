@@ -510,4 +510,115 @@ const versionLabel = document.getElementById("game-version");
 if (versionLabel) versionLabel.textContent = gameVersion;
 document.documentElement.style.setProperty("--portrait-sheet", "url(" + portraitAtlas + ")");
 
+
+// Share the test or a specific result using the same dialog.
+(() => {
+  const shareDialog = document.createElement('dialog');
+  shareDialog.id = 'sharing-options';
+  shareDialog.setAttribute('aria-labelledby', 'sharing-title');
+  shareDialog.innerHTML = '<form method="dialog" class="sharing-top"><h2 id="sharing-title"></h2><button type="submit" class="quiet" aria-label="공유 창 닫기">닫기</button></form>'
+    + '<div class="sharing-buttons"><button type="button" class="primary" data-send="copy">링크 복사하기</button><button type="button" class="subtle" data-send="kakao">카카오톡으로 보내기</button><button type="button" class="subtle" data-send="instagram">인스타그램으로 보내기</button></div>'
+    + '<p id="sharing-hint" class="sharing-hint"></p><p id="sharing-status" class="sharing-status" role="status"></p>'
+    + '<input id="sharing-link" class="search" aria-label="직접 복사할 링크" readonly hidden>'
+    + '<a id="sharing-instagram" href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noopener noreferrer" hidden>인스타그램 메시지 열기</a>';
+  document.body.append(shareDialog);
+  const design = document.createElement('style');
+  design.textContent = '#sharing-options{width:min(420px,calc(100% - 28px));padding:22px;overflow:auto} .sharing-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px} .sharing-top h2{font-size:1.25rem;margin:0} .sharing-buttons{display:grid;gap:8px} .sharing-buttons button{width:100%;min-height:44px} .sharing-hint,.sharing-status{font-size:.9rem;line-height:1.5;color:var(--muted);margin:10px 0 0}.sharing-status:empty{display:none} #sharing-options [hidden]{display:none} #sharing-link,#sharing-instagram{margin-top:12px}';
+  document.head.append(design);
+  const title = shareDialog.querySelector('h2');
+  const hint = shareDialog.querySelector('#sharing-hint');
+  const status = shareDialog.querySelector('#sharing-status');
+  const link = shareDialog.querySelector('#sharing-link');
+  const instagram = shareDialog.querySelector('#sharing-instagram');
+  const testUrl = new URL(location.protocol === 'file:' ? 'https://genshin-personality-test.github.io/' : location.href);
+  testUrl.hash = '';
+  testUrl.search = '';
+  if (testUrl.pathname.endsWith('/index.html')) testUrl.pathname = testUrl.pathname.slice(0, -10);
+  let currentShare;
+
+  function openShareDialog(share) {
+    currentShare = share;
+    title.textContent = share.heading;
+    hint.textContent = navigator.share ? '휴대폰 공유 메뉴에 앱이 보이면 선택해 주세요.' : '복사한 링크를 채팅이나 메시지에 붙여넣을 수 있어요.';
+    status.textContent = '';
+    link.value = share.url;
+    link.hidden = true;
+    instagram.hidden = true;
+    shareDialog.showModal();
+  }
+
+  async function copyShareLink(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+      return true;
+    } catch {
+      link.hidden = false;
+      link.focus();
+      link.select();
+      try {
+        if (document.execCommand('copy')) {
+          link.hidden = true;
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+  }
+
+  shareDialog.addEventListener('click', async (event) => {
+    const method = event.target.closest('[data-send]')?.dataset.send;
+    if (!method || !currentShare) return;
+    const share = currentShare;
+    link.hidden = true;
+    instagram.hidden = true;
+    status.textContent = '';
+    if (method !== 'copy' && navigator.share) {
+      try {
+        await navigator.share({title: share.message, url: share.url});
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          status.textContent = '앱이 공유 메뉴에 없다면 링크를 복사해 붙여넣어 주세요.';
+          return;
+        }
+      }
+    }
+    const copied = await copyShareLink(share.url);
+    const pasteWhere = method === 'kakao' ? ' 카카오톡 대화창에 붙여넣어 주세요.'
+      : method === 'instagram' ? ' 인스타그램 메시지에 붙여넣어 주세요.' : '';
+    status.textContent = (copied ? '링크를 복사했어요.' : '아래 링크를 직접 복사해 주세요.') + pasteWhere;
+    instagram.hidden = method !== 'instagram';
+  });
+
+  function addHomeShare() {
+    const actions = app.querySelector('.mode-actions');
+    if (!actions) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quiet';
+    button.textContent = '테스트 공유하기';
+    button.onclick = () => openShareDialog({heading: '테스트 공유하기', message: '원신 캐릭터 성격 테스트', url: testUrl.href});
+    actions.append(button);
+  }
+
+  function addResultShare(characters, gaps) {
+    const button = app.querySelector('#share');
+    if (!button) return;
+    const url = new URL(testUrl);
+    url.hash = 'result=' + characters.map(character => character.id).join(',')
+      + (gaps.some(Number.isFinite) ? ';g=' + gaps.map(gap => Number.isFinite(gap) ? gap.toPrecision(10) : '').join(',') : '');
+    button.textContent = '결과 공유하기';
+    button.onclick = () => openShareDialog({heading: '결과 공유하기', message: '나와 닮은 원신 캐릭터 · ' + characters[0].name, url: url.href});
+  }
+
+  const originalHome = atHome;
+  const originalResult = renderResult;
+  atHome = (focus) => { originalHome(focus); addHomeShare(); };
+  renderResult = (characters, gaps = [], shared = false) => {
+    originalResult(characters, gaps, shared);
+    addResultShare(characters, gaps);
+  };
+  if (initialShare) addResultShare(initialShare.characters, initialShare.gaps);
+  else addHomeShare();
+})();
 </script></body></html>
