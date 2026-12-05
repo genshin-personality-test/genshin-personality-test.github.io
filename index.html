@@ -235,6 +235,22 @@ body:is([data-theme="바람"],[data-theme="얼음"]) .result-body .primary {box-
 </style><style>
 .portrait-hires > img {object-fit:contain}
 </style>
+<style>
+.match-section h2 {font-size:clamp(1.22rem,5.4vw,1.6rem);margin:0 0 9px}
+.match-summary {margin:0 0 15px}
+.match-reasons {display:grid;gap:13px;list-style:none;margin:0;padding:0}
+.match-reasons li {padding:15px 16px 16px;border:1px solid var(--border);border-inline-start:3px solid var(--light);border-radius:13px;background:color-mix(in srgb,var(--hero-start) 56%,var(--card))}
+.match-reasons h3 {margin:5px 0 9px;font-size:1.06rem;line-height:1.4;color:var(--ink);word-break:keep-all}
+.match-reasons p {margin:8px 0 0;line-height:1.65;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.match-reasons .match-topic {margin:0;color:var(--light);font-size:.78rem;font-weight:700}
+.match-reasons blockquote {margin:0 0 11px;padding:7px 10px;border-radius:7px;background:color-mix(in srgb,var(--light) 10%,transparent);color:var(--ink);font-size:.91rem;line-height:1.55}
+.match-character span {font-size:.82rem;font-weight:700;color:var(--light);margin-inline-end:4px}
+.result-profile {margin-top:23px;border-top:1px solid var(--border);padding-top:17px}
+.result-profile details,.candidate-story {margin-top:10px;padding:11px 13px;border:1px solid var(--border);border-radius:10px}
+.result-profile summary,.candidate-story summary {cursor:pointer;font-size:.88rem;font-weight:700;color:var(--light)}
+.result-profile .profile-intro {margin:0}
+.result-candidates .profile-bio {margin:8px 0 0}
+</style>
 </head>
 <body class="has-art"><div class="shell"><header class="mast"><button id="brand" class="brand" type="button"><span class="sigil" aria-hidden="true"><span>✦</span></span> 티바트 성격 탐험</button><button id="open-catalog" class="subtle" type="button">캐릭터 도감</button></header><main id="app"><noscript><section class="panel frame"><h1>티바트 성격 테스트</h1><p class="helper">테스트를 시작하려면 이 HTML 파일을 내려받아 Chrome이나 Edge 같은 웹 브라우저에서 직접 열어 주세요.</p></section></noscript></main><footer class="footer"><p>원신 비공식 팬 테스트 · <span id="game-version"></span> 기준</p><a href="https://wiki.hoyolab.com/pc/genshin/aggregate/character" target="_blank" rel="noopener noreferrer">캐릭터 자료</a></footer></div>
 <dialog id="catalog" class="catalog"><div class="catalog-head"><h2>캐릭터 도감</h2><form method="dialog"><button class="subtle">닫기</button></form></div><label><span class="helper">이름이나 성격 키워드로 찾기</span><input type="search" id="search" class="search" placeholder="예: 카즈하, 돌봄" autocomplete="off"></label><p id="count" class="helper" aria-live="polite"></p><ul id="catalog-list" class="list"></ul></dialog>
@@ -407,20 +423,109 @@ function showRanking(leaders) {
   const top = leaders.slice(0,3);
   renderResult(top.map(item => item.character),top.slice(1).map(item => (top[0].score - item.score) * 100));
 }
+const matchAxes = {
+  lead: ["다 같이 움직일 수 있게 역할을 정해요", "일이 엉키면 여러 사람이 다음에 뭘 하면 될지부터 정하는 쪽이에요.", "혼자 앞서가는 힘보다, 여럿이 제각각 움직이던 상황에 방향을 잡아주는 점에서 가까워요."],
+  service: ["필요한 도움을 직접 건네요", "누군가 어려워할 때 마음을 전하는 데서 한 발 더 나아가, 지금 자신이 할 수 있는 일을 찾는 선택이에요.", "상대에게 필요한 일이 보이면 자기 몫으로 받아들인다는 공통점이 있어요."],
+  upkeep: ["급한 일이 끝난 뒤까지 생각해요", "한 번 반짝 해결하는 것보다 일을 계속 굴러가게 하려면 무엇을 챙겨야 할지 살피는 선택이에요.", "눈에 잘 띄지 않는 일에도 책임을 두는 점에서 가까워요."],
+  precision: ["완성도를 좌우하는 작은 부분을 챙겨요", "일을 크게 벌이기 전에 지금 손볼 수 있는 부분을 구체적으로 짚는 쪽이에요.", "작은 차이가 최종 결과를 바꾼다고 보고 디테일에 손을 대는 점이 닮았어요."],
+  order: ["누구에게나 적용할 수 있는 기준을 세워요", "그때그때 분위기에 맡기기보다, 같은 일이 생겨도 다시 적용할 수 있는 기준을 먼저 살피는 답이에요.", "결정을 내린 뒤에도 그 기준을 설명할 수 있어야 한다는 점에서 가까워요."],
+  risk: ["확신을 기다리기보다 한 번 부딪쳐 봐요", "모든 조건이 맞을 때까지 미루기보다 감수할 만한 위험이라면 직접 나서보는 쪽을 골랐어요.", "막연히 용감하다는 뜻보다, 어느 순간 움직여야 하는지 판단하는 방식이 비슷해요."],
+  steward: ["내 결정이 주변에 미칠 영향도 살펴요", "일을 빨리 매듭짓는 것만큼 그 과정에서 누가 영향을 받을지도 함께 고려하는 답이에요.", "자기 선택이 다른 사람에게 남길 결과까지 생각한다는 점이 닮았어요."],
+  visible: ["어색한 공기를 먼저 바꿔보는 편이에요", "자리의 분위기가 저절로 풀리기만 기다리기보다, 말이나 행동으로 먼저 변화를 주는 선택이에요.", "사람들 앞에 나서는 게 상황을 풀어가는 방법이 될 수 있다고 보는 점에서 가까워요."],
+  people: ["사람 사이의 거리부터 살펴요", "같은 말을 하더라도 누구와 어떤 관계인지에 따라 다가가는 방식이 달라질 수 있다는 답이에요.", "상황을 읽을 때 사람들 사이에 이미 쌓인 관계를 눈여겨본다는 점이 닮았어요."],
+  empathy: ["상대가 자기 속도로 말할 자리를 남겨요", "지금 당장 결론을 내기보다, 상대가 무엇을 필요로 하는지 파악할 시간을 주는 답이에요.", "내가 해주고 싶은 말보다 상대가 지금 받아들일 수 있는 도움을 먼저 살핀다는 점에서 가까워요."],
+  reserve: ["곧장 반응하기 전에 생각할 시간을 둬요", "주변의 속도에 바로 맞추기보다, 혼자 상황을 정리하고 자기 판단이 설 때 움직이는 쪽이에요.", "말이나 행동을 꺼내는 시점을 스스로 고른다는 점이 닮았어요."],
+  tactics: ["움직이기 전에 손에 쥔 선택지를 살펴요", "상대의 기대와 내가 감당할 범위를 따져본 뒤, 지금 상황에서 통할 방법을 고르는 답이에요.", "무작정 힘을 보태기보다 어떤 수가 실제로 결과를 바꿀지 먼저 계산한다는 점에서 가까워요."],
+  reason: ["짐작이 들면 확인할 단서부터 찾아요", "처음 보이는 설명을 그대로 받아들이기보다, 앞뒤 상황과 확인할 수 있는 사실을 함께 보는 쪽이에요.", "누가 더 확신 있게 말하는지보다 어떤 설명이 근거와 맞는지를 살핀다는 점이 닮았어요."],
+  express: ["하고 싶은 말을 자기 방식으로 전해요", "말을 꺼낼 때 무엇을 전할지와 함께, 어떤 방식으로 전해야 상대에게 닿을지도 생각하는 답이에요.", "표현하는 방식 자체가 상황을 바꿀 수 있다고 보는 점에서 가까워요."],
+  creative: ["익숙한 답이 안 통하면 새 방식을 찾아요", "이미 있는 틀에 상황을 억지로 끼워 맞추기보다, 다른 접근으로 바꿔 볼 여지를 찾는 선택이에요.", "전해 받은 방법을 그대로 반복하기보다 자기 손으로 다른 가능성을 시험해 본다는 점이 닮았어요."],
+  novel: ["계획 밖에서 발견하는 재미를 알아요", "처음부터 모든 걸 정해 두기보다, 그때 눈에 들어오는 것에 따라 선택을 바꿀 여지를 남기는 답이에요.", "자유를 큰 결심에서만 찾지 않고, 일상의 방향을 스스로 바꾸는 데서도 느낀다는 점이 닮았어요."],
+  grit: ["잘 안 풀려도 다음 시도를 떠올려요", "한 번 막힌 상황에서 그만둘지부터 판단하기보다, 손을 대볼 다음 방법이 있는지 보는 쪽이에요.", "당장의 실패보다 다음에 무엇을 해볼지에 더 무게를 둔다는 점에서 가까워요."],
+  blunt: ["필요한 말은 돌려서 전하지 않아요", "상대가 뜻을 알아채기를 기다리기보다, 중요한 부분을 말로 분명하게 남기는 답이에요.", "불편하더라도 정확한 말이 다음 선택에 도움이 된다고 여기는 점이 닮았어요."]
+};
+
+const matchExamples = {
+  "venti:q5:0": [
+    "어색한 자리에서 먼저 말문을 여는 편이에요",
+    "처음 만난 사람들이 다들 조용할 때, 자기 이야기를 꺼내 다른 사람도 말을 얹을 계기를 만드는 쪽을 골랐어요.",
+    "벤티도 광장이나 술집에서 노래와 농담으로 사람들의 관심을 끌지만, 그 자리에 있는 모두를 자기 방식대로 움직이려 들지는 않아요.",
+    "앞에 나서면서도 다른 사람이 자기 방식으로 참여할 여지를 남긴다는 점이 닮았어요."
+  ],
+  "venti:q10:3": [
+    "시간표보다 그날 해본 일이 더 오래 남아요",
+    "하루를 돌아봤을 때, 평소라면 하지 않았을 일을 하나라도 해본 시간이 더 값지다고 답했어요.",
+    "벤티는 각자가 원하는 길을 고를 수 있는 걸 중요하게 여겨요.",
+    "그 자유가 ‘오늘은 평소와 다른 길로 가볼까?’ 같은 작은 선택으로 드러났어요."
+  ]
+};
+
+function reasonCopy(character, question, option, answer) {
+  const example = matchExamples[character.id + ":" + question.id + ":" + answer];
+  if (example) {
+    const [title, choice, characterNote, meaning] = example;
+    return {title, choice, characterNote, meaning};
+  }
+  const optionTraits = optionVector(option);
+  const characterTraits = getVector(character.tags, [1, .83, .71]);
+  const common = Object.keys(optionTraits)
+    .filter(axis => matchAxes[axis] && characterTraits[axis])
+    .sort((a,b) => optionTraits[b] * characterTraits[b] - optionTraits[a] * characterTraits[a])[0];
+  if (!common) {
+    return {
+      title: question.topic,
+      choice: "이 답은 " + character.name + "의 매칭 점수에 보탬이 된 선택이에요.",
+      meaning: "한 장면에서 고른 답만으로 성격을 단정할 수는 없지만, 다른 문항의 선택과 모아 보면 이 캐릭터에 가까운 쪽으로 결과를 움직였어요."
+    };
+  }
+  const [title, choice, meaning] = matchAxes[common];
+  const sharedTag = option.tags.find(tag => character.tags.includes(tag) && mapping[tag]?.includes(common));
+  const characterNote = sharedTag
+    ? character.name + "에게 붙은 ‘" + sharedTag + "’라는 성향도 이 답에서 드러나요."
+    : character.name + "의 성향과 나란히 놓고 보면, 상황이 달라져도 비슷한 기준으로 판단하는 답이에요.";
+  return {title, choice, characterNote, meaning};
+}
+
+function matchParticle(name) {
+  const last = name.charCodeAt(name.length - 1);
+  return last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 ? "과" : "와";
+}
+
+function shortProfile(character) {
+  return character.intro.match(/^[^.!?。]+[.!?。]?/)?.[0] || character.intro;
+}
+
 function reasonsFor(character, rival, limit = 2) {
-  return allQuestions.flatMap(question => {
+  const ranked = allQuestions.flatMap(question => {
     const answer = answers[question.id];
-    if (!Number.isInteger(answer) || !question.options[answer]) return [];
-    const score = character.affinities[question.id][answer];
-    const rivalScore = rival ? rival.affinities[question.id][answer] : 0;
-    return [{topic:question.topic, text:question.options[answer].text, score, edge:score - rivalScore}];
-  }).filter(reason => reason.score > .025)
-    .sort((a,b) => rival ? b.edge - a.edge || b.score - a.score : b.score - a.score)
-    .slice(0,limit);
+    const option = question.options[answer];
+    if (!Number.isInteger(answer) || !option) return [];
+    const weight = question.id.startsWith("e") ? 1.15 : 1;
+    const score = character.affinities[question.id][answer] * weight;
+    const rivalScore = rival ? rival.affinities[question.id][answer] * weight : 0;
+    if (score <= .025) return [];
+    return [{...reasonCopy(character, question, option, answer), topic:question.topic,
+      text:option.text, score, edge:score - rivalScore}];
+  }).sort((a,b) => rival ? b.edge - a.edge || b.score - a.score : b.score - a.score);
+  const titles = new Set();
+  const distinct = ranked.filter(reason => {
+    if (titles.has(reason.title)) return false;
+    titles.add(reason.title);
+    return true;
+  });
+  return [...distinct, ...ranked.filter(reason => !distinct.includes(reason))].slice(0,limit);
 }
-function evidenceList(reasons) {
-  return `<ul class="evidence">${reasons.map(reason => `<li><span>${clean(reason.topic)}</span><q>${clean(reason.text)}</q></li>`).join("")}</ul>`;
+
+function evidenceList(reasons, character) {
+  return `<ol class="match-reasons">${reasons.map((reason,index) => `<li>
+    <p class="match-topic">${clean(reason.topic)}</p>
+    <h3>${clean(reason.title)}</h3>
+    <blockquote>“${clean(reason.text)}”</blockquote>
+    <p>${clean(reason.choice)} ${reason.characterNote ? clean(reason.characterNote) : ""}</p>
+    ${index === 0 ? `<p class="match-character"><span>게임 속 ${clean(character.name)}</span> ${clean(character.bio)}</p>` : ""}
+    <p><strong>${clean(reason.meaning)}</strong></p>
+  </li>`).join("")}</ol>`;
 }
+
 const pointFormatter = new Intl.NumberFormat("ko-KR", {maximumFractionDigits:2});
 function gapLabel(gap) {
   if (gap === null) return {title:"다른 결과 후보", text:""};
@@ -446,8 +551,8 @@ function portraitMarkup(character, large = false) {
   return `<span class="${classes} portrait-remote"><span aria-hidden="true">✦</span>${character.image ? `<img alt="${clean(character.name)} 초상화" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${clean(character.image)}">` : ""}</span>`;
 }
 
-function profileMarkup(character) {
-  return `<div class="profile-copy"><p class="profile-intro">${clean(character.intro)}</p>
+function profileMarkup(character, intro = character.intro) {
+  return `<div class="profile-copy">${intro ? `<p class="profile-intro">${clean(intro)}</p>` : ""}
     ${character.profile.map(paragraph => profileParagraph(character, paragraph)).join("")}
     ${character.profileSources?.length ? `<p class="profile-source">참고 자료 · ${character.profileSources.map(([label,url]) => `<a href="${clean(url)}" target="_blank" rel="noopener noreferrer">${clean(label)}</a>`).join(" · ")}</p>` : ""}</div>`;
 }
@@ -516,13 +621,15 @@ function renderResult(characters, gaps = [], shared = false) {
     return {character, distance, evidence: shared ? [] : reasonsFor(character, index ? winner : null, index ? 1 : 2)};
   });
   const winnerEvidence = candidates[0].evidence;
+  const profileLead = shortProfile(winner);
+  const profileRest = winner.intro.slice(profileLead.length).trim();
   const answered = allQuestions.filter(question => Number.isInteger(answers[question.id]) && answers[question.id] >= 0).length;
 
   const secondary = ({character, distance, evidence}, index) => `<article class="other">
     <p class="result-rank">${index+2}위 · ${clean(distance.title)}</p>
     <div class="portrait-row">${portraitMarkup(character)}<div><h3>${clean(character.name)}</h3>${distance.text ? `<p class="score-gap">${clean(distance.text)}</p>` : ""}</div></div>
-    ${profileMarkup(character)}
-    <p class="profile-bio">${clean(character.bio)}</p>${evidence.length ? evidenceList(evidence) : ""}</article>`;
+    <p class="profile-bio">${clean(evidence[0]?.title || character.bio)}</p>
+    <details class="candidate-story"><summary>${clean(character.name)} 소개 보기</summary>${profileMarkup(character)}</details></article>`;
   show(`<section class="panel frame result-top">
     <div class="result-banner">
       ${resultBackground(winner)}
@@ -534,9 +641,15 @@ function renderResult(characters, gaps = [], shared = false) {
       <div class="traits">${[winner.group, ...winner.tags].filter(Boolean).map(tag => `<span class="tag">${clean(tag)}</span>`).join("")}</div>
     </div>
     <div class="result-body">
-    <h2>캐릭터 소개</h2>${profileMarkup(winner)}
-    <h2>닮은 성향</h2><p class="profile-bio">${clean(winner.bio)}</p>
-    ${winnerEvidence.length ? evidenceList(winnerEvidence) : ""}
+    <section class="match-section" aria-labelledby="match-heading">
+      <h2 id="match-heading">${shared || !winnerEvidence.length ? "닮은 성향" : "왜 " + clean(winner.name) + matchParticle(winner.name) + " 닮았을까요?"}</h2>
+      ${winnerEvidence.length ? evidenceList(winnerEvidence,winner) : `<p class="profile-bio match-summary">${clean(winner.bio)}</p>`}
+    </section>
+    <section class="result-profile" aria-labelledby="result-profile-heading">
+      <h2 id="result-profile-heading">어떤 캐릭터인가요?</h2>
+      <p class="profile-intro">${clean(profileLead)}</p>
+      <details><summary>캐릭터 이야기 더 보기</summary>${profileMarkup(winner,profileRest)}</details>
+    </section>
     ${candidates.length > 1 ? `<h2>다른 가까운 후보</h2><div class="others result-candidates">${candidates.slice(1).map(secondary).join("")}</div>` : ""}
     ${shared ? "" : `<p class="result-basis">고른 답 ${answered}개를 바탕으로 비교했어요. 점수 차이는 100점 환산 기준이에요.</p>`}
     <p class="art-credit">게임 이미지 © HoYoverse · <a href="https://senseos.gg/wiki/genshin-impact/characters/" target="_blank" rel="noopener">플레이어블 도감</a> · <a href="https://wiki.hoyolab.com/pc/genshin/aggregate/character" target="_blank" rel="noopener">HoYoWiki</a> · <a href="https://genshin-impact.fandom.com/wiki/Four_Shades" target="_blank" rel="noopener">네 그림자</a> · <a href="https://genshin-impact.fandom.com/wiki/Eleven_Fatui_Harbingers" target="_blank" rel="noopener">우인단 집행관</a></p>
@@ -656,21 +769,14 @@ async function saveResultImage(candidates, answered) {
     return chips;
   }
 
-  function profile(character, options) {
-    line(character.intro, 21, palette.name, {...options, weight: 700, gap: 7});
-    for (const paragraph of character.id === "furina" ? character.profile : character.profile.slice(0, 1)) {
-      if (character.id === "furina") {
-        line(spoilerMask(paragraph), 19, palette.muted, {...options, gap: 9});
-      } else line(paragraph, 19, palette.text, {...options, gap: 8});
-    }
-  }
-
   function evidenceListForImage(evidence, x, max) {
     for (const reason of evidence) {
       const start = y;
       y += 9;
       line(reason.topic, 15, palette.accent, {x: x + 13, max: max - 26, weight: 700});
-      line(reason.text, 18, palette.text, {x: x + 13, max: max - 26, gap: 8});
+      line(reason.title, 20, palette.name, {x: x + 13, max: max - 26, weight: 700, gap: 4});
+      line("“" + reason.text + "”", 17, palette.text, {x: x + 13, max: max - 26, gap: 5});
+      line([reason.choice, reason.characterNote, reason.meaning].filter(Boolean).join(" "), 17, palette.text, {x: x + 13, max: max - 26, gap: 8});
       evidenceCards.push({x, y: start, width: max, height: y - start});
       y += 7;
     }
@@ -688,12 +794,14 @@ async function saveResultImage(candidates, answered) {
   const heroBottom = Math.max(portraitTop + portraitSize + 29, (lastBadge?.top || y) + 52);
 
   y = heroBottom + 28;
-  line("캐릭터 소개", 23, palette.accent, {weight: 800, gap: 8});
-  profile(winner, {});
-  y += 13;
-  line("닮은 성향", 23, palette.accent, {weight: 800, gap: 8});
+  const leadingEvidence = candidates[0].evidence;
+  line(leadingEvidence.length ? "왜 " + winner.name + matchParticle(winner.name) + " 닮았을까요?" : "닮은 성향",
+    23, palette.accent, {weight: 800, gap: 8});
   line(winner.bio, 20, palette.text, {gap: 9});
-  evidenceListForImage(candidates[0].evidence, inset, textWidth);
+  evidenceListForImage(leadingEvidence, inset, textWidth);
+  y += 15;
+  line("어떤 캐릭터인가요?", 21, palette.accent, {weight: 800, gap: 5});
+  line(shortProfile(winner), 19, palette.name, {gap: 10});
 
   if (candidates.length > 1) {
     y += 14;
@@ -708,9 +816,7 @@ async function saveResultImage(candidates, answered) {
     line(character.name, 28, palette.name, {x, max: max - 86, weight: 800});
     if (distance.text) line(distance.text, 16, palette.muted, {x, max: max - 86});
     y = Math.max(y + 9, portraitY + size + 13);
-    profile(character, {x, max});
-    line(character.bio, 18, palette.text, {x, max, gap: 8});
-    evidenceListForImage(evidence, x, max);
+    line(evidence[0]?.title || character.bio, 18, palette.text, {x, max, gap: 8});
     supportingCards.push({top: cardTop, height: y + 11 - cardTop, portraitY, size, index: index + 1});
     y += 25;
   }
