@@ -1,9 +1,12 @@
 const resultLink = document.getElementById("result-link");
 const resultUrl = new URL(resultLink.href);
-const winnerId = resultUrl.hash.slice("#result=".length);
-const incomingHash = window.location.hash;
-const incomingWinner = incomingHash.slice("#result=".length).split(/[,;]/, 1)[0];
-if (incomingHash.startsWith("#result=") && incomingWinner === winnerId) {
-  resultUrl.hash = incomingHash;
+const prefix = "#result=";
+const winnerId = resultUrl.hash.slice(prefix.length);
+const incomingUrl = new URL(window.location.href);
+const sharedResult = incomingUrl.searchParams.get("r") ??
+  (incomingUrl.hash.startsWith(prefix) ? incomingUrl.hash.slice(prefix.length) : "");
+const incomingWinner = sharedResult.split(/[,;]/, 1)[0];
+if (incomingWinner === winnerId) {
+  resultUrl.hash = prefix + sharedResult;
 }
 window.location.replace(resultUrl.href);

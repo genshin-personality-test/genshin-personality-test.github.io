@@ -1220,7 +1220,7 @@ const sharing = (() => {
         await share.saveImage();
         if (isCurrent()) status.textContent = '결과 이미지 다운로드를 시작했어요.';
       } else {
-        await navigator.share({title: share.message, url: share.url});
+        await navigator.share({url: share.url});
         if (isCurrent()) dialog.close();
       }
     } catch (error) {
@@ -1235,14 +1235,16 @@ const sharing = (() => {
   });
 
   function openTest() {
-    open({message: '원신 캐릭터 성격 테스트', url: testUrl.href}, 'test');
+    const url = new URL('share/test/', testUrl);
+    open({url: url.href}, 'test');
   }
 
   function openResult(characters, gaps, saveImage) {
     const url = new URL('result/' + encodeURIComponent(characters[0].id) + '/', testUrl);
-    url.hash = 'result=' + characters.map(character => character.id).join(',')
+    const result = characters.map(character => character.id).join(',')
       + (gaps.some(Number.isFinite) ? ';g=' + gaps.map(gap => Number.isFinite(gap) ? gap.toPrecision(10) : '').join(',') : '');
-    open({message: '나와 닮은 원신 캐릭터 · ' + characters[0].name, url: url.href, saveImage}, 'result');
+    url.searchParams.set('r', result);
+    open({url: url.href, saveImage}, 'result');
   }
 
   return {openTest, openResult};
