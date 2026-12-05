@@ -516,30 +516,13 @@ document.documentElement.style.setProperty("--portrait-sheet", "url(" + portrait
   const shareDialog = document.createElement('dialog');
   shareDialog.id = 'sharing-options';
   shareDialog.setAttribute('aria-labelledby', 'sharing-title');
-  const android = /Android/i.test(navigator.userAgent);
-  const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const mobile = android || appleMobile;
-  const instagramLink = android
-    ? 'intent://instagram.com/#Intent;scheme=https;package=com.instagram.android;end'
-    : 'instagram://';
-  const kakaoEnabled = location.origin === 'https://genshin-personality-test.github.io';
-  if (kakaoEnabled) {
-    const sdk = document.createElement('script');
-    sdk.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
-    sdk.integrity = 'sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj';
-    sdk.crossOrigin = 'anonymous';
-    document.head.append(sdk);
-  }
   shareDialog.innerHTML = '<form method="dialog" class="sharing-top"><h2 id="sharing-title"></h2><button type="submit" class="quiet" aria-label="공유 창 닫기">닫기</button></form>'
-    + '<div class="sharing-buttons"><button type="button" class="primary" data-send="copy">링크 복사하기</button>'
-    + (kakaoEnabled ? '<button type="button" class="subtle" data-send="kakao">카카오톡으로 보내기</button>' : '')
-    + (mobile ? '<a class="subtle" data-send="instagram" href="' + instagramLink + '">인스타그램 앱 열기</a>' : '') + '</div>'
+    + '<div class="sharing-buttons"><button type="button" class="primary" data-send="copy">링크 복사하기</button><button type="button" class="subtle" data-send="native">SNS 공유하기</button></div>'
     + '<p id="sharing-hint" class="sharing-hint"></p><p id="sharing-status" class="sharing-status" role="status"></p>'
     + '<input id="sharing-link" class="search" aria-label="직접 복사할 링크" readonly hidden>';
   document.body.append(shareDialog);
   const design = document.createElement('style');
-  design.textContent = '#sharing-options{width:min(420px,calc(100% - 28px));padding:22px;overflow:auto} .sharing-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px} .sharing-top h2{font-size:1.25rem;margin:0} .sharing-buttons{display:grid;gap:8px} .sharing-buttons button,.sharing-buttons a{box-sizing:border-box;width:100%;min-height:44px}.sharing-buttons a{display:grid;place-items:center;text-decoration:none} .sharing-hint,.sharing-status{font-size:.9rem;line-height:1.5;color:var(--muted);margin:10px 0 0}.sharing-status:empty{display:none} #sharing-options [hidden]{display:none} #sharing-link{margin-top:12px}';
+  design.textContent = '#sharing-options{width:min(420px,calc(100% - 28px));padding:22px;overflow:auto} .sharing-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px} .sharing-top h2{font-size:1.25rem;margin:0} .sharing-buttons{display:grid;gap:8px} .sharing-buttons button{width:100%;min-height:44px} .sharing-hint,.sharing-status{font-size:.9rem;line-height:1.5;color:var(--muted);margin:10px 0 0}.sharing-status:empty{display:none} #sharing-options [hidden]{display:none} #sharing-link{margin-top:12px}';
   document.head.append(design);
   const title = shareDialog.querySelector('h2');
   const hint = shareDialog.querySelector('#sharing-hint');
@@ -554,7 +537,9 @@ document.documentElement.style.setProperty("--portrait-sheet", "url(" + portrait
   function openShareDialog(share) {
     currentShare = share;
     title.textContent = share.heading;
-    hint.textContent = mobile ? '카카오톡에서는 받을 친구나 채팅방을 고를 수 있어요. 인스타그램은 앱을 연 뒤 DM에 링크를 붙여넣어 주세요.' : '카카오톡에서는 받을 친구나 채팅방을 고를 수 있어요.';
+    hint.textContent = typeof navigator.share === 'function'
+      ? 'SNS 공유하기를 누르면 기기의 공유 메뉴가 열려요.'
+      : '이 브라우저에서는 링크 복사하기를 이용해 주세요.';
     status.textContent = '';
     link.value = share.url;
     link.hidden = true;
@@ -580,32 +565,34 @@ document.documentElement.style.setProperty("--portrait-sheet", "url(" + portrait
   }
 
   shareDialog.addEventListener('click', async (event) => {
-    const method = event.target.closest('[data-send]')?.dataset.send;
-    if (!method || !currentShare) return;
+    const button = event.target.closest('[data-send]');
+    if (!button || !currentShare) return;
     const share = currentShare;
     link.hidden = true;
     status.textContent = '';
-    if (method === 'kakao') {
-      try {
-        const kakao = window.Kakao;
-        if (!kakao?.Share) throw new Error('Kakao Share unavailable');
-        if (!kakao.isInitialized()) kakao.init('fb33d7244596aa18eed45ddce0890e7c');
-        kakao.Share.sendDefault({
-          objectType: 'text',
-          text: share.message,
-          link: { mobileWebUrl: share.url, webUrl: share.url },
-          buttonTitle: share.heading === '결과 공유하기' ? '결과 보기' : '테스트 시작하기'
-        });
+
+    if (button.dataset.send === 'native') {
+      if (typeof navigator.share !== 'function') {
+        status.textContent = '이 브라우저에서는 기본 공유 메뉴를 열 수 없어요. 링크 복사하기를 이용해 주세요.';
         return;
-      } catch (error) {
-        console.warn('Kakao Talk sharing could not open:', error.message);
       }
+      button.disabled = true;
+      try {
+        await navigator.share({title: share.message, url: share.url});
+        if (currentShare === share && shareDialog.open) shareDialog.close();
+      } catch (error) {
+        if (error.name !== 'AbortError' && currentShare === share && shareDialog.open) {
+          status.textContent = '공유 메뉴를 열지 못했어요. 링크 복사하기를 이용해 주세요.';
+        }
+      } finally {
+        button.disabled = false;
+      }
+      return;
     }
+
     const copied = await copyShareLink(share.url);
     if (currentShare !== share || !shareDialog.open) return;
-    const pasteWhere = method === 'kakao' ? ' 공유 창을 열 수 없어 링크를 준비했어요. 카카오톡 대화창에 붙여넣어 주세요.'
-      : method === 'instagram' ? ' 인스타그램 메시지에 붙여넣어 주세요.' : '';
-    status.textContent = (copied ? '링크를 복사했어요.' : '아래 링크를 직접 복사해 주세요.') + pasteWhere;
+    status.textContent = copied ? '링크를 복사했어요.' : '아래 링크를 직접 복사해 주세요.';
   });
 
   function addHomeShare() {
