@@ -560,142 +560,295 @@ function loadExportPortrait(source, anonymous = false) {
 async function saveResultImage(candidates, answered) {
   const winner = candidates[0].character;
   const theme = resultTheme(winner);
-  const styles = getComputedStyle(document.body);
-  const themedColor = property => styles.getPropertyValue(property).trim();
-  const accent = themedColor("--light");
-  const cardStart = themedColor("--hero-start");
-  const cardEnd = themedColor("--hero-end");
-  const cardFill = themedColor("--card");
-  const isLight = theme === "얼음" || theme === "바람";
-  const mainText = isLight ? "#142f3a" : "#f5ead1";
-  const detailText = isLight ? "#2c464e" : "#d4e3dd";
-  const mutedText = isLight ? "#415b64" : "#c1c8d2";
-  const backgroundUrl = resultArt[winner.id] || resultArt[theme];
-  const heroArtPromise = backgroundUrl ? loadExportPortrait(backgroundUrl) : null;
-  const width = 700, padding = 52;
+  const body = getComputedStyle(document.body);
+  const color = name => body.getPropertyValue("--" + name).trim();
+  const banner = getComputedStyle(app.querySelector(".result-banner"));
+  const nameStyle = getComputedStyle(app.querySelector(".result-banner h1"));
+  const portraitStyle = getComputedStyle(app.querySelector(".result-banner .portrait-main"));
+  const tagStyle = getComputedStyle(app.querySelector(".result-banner .tag"));
+  const palette = {
+    accent: color("light"), border: getComputedStyle(app.querySelector(".result-top")).borderTopColor, ground: color("ground"), sky: color("sky"),
+    card: color("card"), start: color("hero-start"), end: color("hero-end"),
+    name: nameStyle.color, text: color("ink"), muted: color("muted"),
+    portrait: portraitStyle.backgroundColor, portraitBorder: portraitStyle.borderTopColor,
+    badge: tagStyle.backgroundColor, badgeText: tagStyle.color, divider: banner.borderBottomColor
+  };
+
+  const artSource = resultArt[winner.id] || resultArt[theme];
+  const [atlas, heroArt, ...portraits] = await Promise.all([
+    loadExportPortrait(portraitAtlas),
+    artSource ? loadExportPortrait(artSource) : null,
+    ...candidates.map(({character}) => {
+      const source = portraitArt[character.id] || (!character.portrait && character.image);
+      return source ? loadExportPortrait(source, !source.startsWith("data:")) : null;
+    })
+  ]);
+
   const canvas = document.createElement("canvas");
   const pen = canvas.getContext("2d");
   if (!pen) throw new Error("Canvas unavailable");
-  const [atlas, ...portraits] = await Promise.all([
-    loadExportPortrait(portraitAtlas),
-    ...candidates.map(async ({character}) => {
-      const upgraded = portraitArt[character.id];
-      if (upgraded) {
-        const image = await loadExportPortrait(upgraded);
-        if (image) return image;
-      }
-      return !character.portrait && character.image ? loadExportPortrait(character.image,true) : null;
-    })
-  ]);
+  const width = 700, frame = 26, inset = 56, textWidth = width - 2 * inset;
   const fontFamily = '"Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
-  const rows = [], tiles = [];
-  let y = 52;
-  let heroBottom = 247;
+  const displayFamily = '"Noto Serif CJK KR", "Batang", serif';
+  const ink = [];
+  const supportingCards = [];
+  const evidenceCards = [];
+  let y = 0;
 
-  function addText(text, size, color, weight = 400, gap = 0, reserve = 0) {
-    const font = weight + " " + size + "px " + fontFamily;
+  function rounded(x, top, w, h, radius) {
+    pen.beginPath();
+    pen.roundRect(x, top, w, h, radius);
+  }
+
+  function box(x, top, w, h, radius, fill, border) {
+    rounded(x, top, w, h, radius);
+    pen.fillStyle = fill;
+    pen.fill();
+    if (border) {
+      pen.strokeStyle = border;
+      pen.lineWidth = 1;
+      pen.stroke();
+    }
+  }
+
+  function line(text, size, fill, options = {}) {
+    const {x = inset, max = textWidth, weight = 400, gap = 0, family = fontFamily} = options;
+    const font = weight + " " + size + "px " + family;
     pen.font = font;
-    const lines = [];
-    let line = "";
+    const lineHeight = Math.ceil(size * 1.55);
+    let current = "";
+    function push() {
+      ink.push({text: current.trimEnd(), font, fill, x, y});
+      y += lineHeight;
+    }
     for (const letter of text) {
-      if (line && pen.measureText(line + letter).width > width - padding * 2 - reserve) {
-        lines.push(line.trimEnd());
-        line = letter.trimStart();
-      } else line += letter;
+      if (current && pen.measureText(current + letter).width > max) {
+        push();
+        current = letter.trimStart();
+      } else current += letter;
     }
-    if (line) lines.push(line.trimEnd());
-    for (const content of lines) {
-      rows.push({content,font,color,y});
-      y += Math.ceil(size * 1.52);
-    }
+    if (current) push();
     y += gap;
   }
 
-  addText("티바트 성격 테스트 · 원신 " + gameVersion,20,accent,700,24);
-  candidates.forEach(({character,distance,evidence},index) => {
-    const image = portraits[index] || (character.portrait ? atlas : null);
-    const size = index ? 76 : 104;
-    const start = y;
-    if (image) tiles.push({image,point:portraits[index] ? null : character.portrait,size,y:start});
-    const reserve = image ? size + 15 : 0;
-    addText(index ? (index + 1) + "위 · " + distance.title : "1위 · 가장 닮은 캐릭터",18,mutedText,700,4,reserve);
-    addText(character.name,index ? 31 : 42,accent,700,2,reserve);
-    if (distance?.text) addText(distance.text,18,mutedText,600,4,reserve);
-    addText(character.region + " · " + character.role,19,detailText,600,10,reserve);
-    if (image) y = Math.max(y,start + size + 12);
-    if (!index) { heroBottom = Math.max(heroBottom,y+18); y = heroBottom+22; }
-    addText(character.intro,21,mainText,600,8);
-    if (character.profile.length) addText(character.id === "furina" ? spoilerMask(character.profile[0]) : character.profile[0],19,detailText,400,8);
-    addText(character.bio,20,detailText,400,10);
-    for (const reason of evidence) addText(reason.topic + " · " + reason.text,18,detailText,400,4);
+  const badgeFont = "600 15px " + fontFamily;
+  function badges(labels, top, maxWidth) {
+    pen.font = badgeFont;
+    const chips = [];
+    let x = inset;
+    for (const label of labels.filter(Boolean)) {
+      const w = Math.ceil(pen.measureText(label).width) + 27;
+      if (x > inset && x + w > inset + maxWidth) { x = inset; top += 37; }
+      chips.push({label, x, top, w});
+      x += w + 7;
+    }
+    return chips;
+  }
+
+  function profile(character, options) {
+    line(character.intro, 21, palette.name, {...options, weight: 700, gap: 7});
+    if (character.profile.length) {
+      if (character.id === "furina") {
+        const start = y;
+        line(spoilerMask(character.profile[0]), 19, palette.muted, {...options, gap: 9});
+        evidenceCards.push({x: options.x ?? inset, y: start - 3, width: options.max ?? textWidth, height: y - start - 1});
+      } else line(character.profile[0], 19, palette.text, {...options, gap: 8});
+    }
+  }
+
+  function evidenceListForImage(evidence, x, max) {
+    for (const reason of evidence) {
+      const start = y;
+      y += 9;
+      line(reason.topic, 15, palette.accent, {x: x + 13, max: max - 26, weight: 700});
+      line(reason.text, 18, palette.text, {x: x + 13, max: max - 26, gap: 8});
+      evidenceCards.push({x, y: start, width: max, height: y - start});
+      y += 7;
+    }
+  }
+
+  const heroTop = 76, portraitSize = 158, portraitTop = heroTop + 69;
+  y = heroTop + 27;
+  line("1위 · 가장 닮은 캐릭터", 18, palette.name, {weight: 700, gap: 13});
+  line(winner.name, winner.name.length > 10 ? 35 : 49, palette.name,
+    {family: displayFamily, weight: 800, max: textWidth - portraitSize - 26, gap: 4});
+  const element = resultElement(winner);
+  const elementBadge = badges([element ? "◆ " + element : ""], y, textWidth - portraitSize - 26);
+  const traitBadges = badges([winner.group, ...winner.tags], Math.max(portraitTop + portraitSize + 23, y + 53), textWidth);
+  const lastBadge = traitBadges.at(-1) || elementBadge.at(-1);
+  const heroBottom = Math.max(portraitTop + portraitSize + 29, (lastBadge?.top || y) + 52);
+
+  y = heroBottom + 28;
+  line("캐릭터 소개", 23, palette.accent, {weight: 800, gap: 8});
+  profile(winner, {});
+  y += 13;
+  line("닮은 성향", 23, palette.accent, {weight: 800, gap: 8});
+  line(winner.bio, 20, palette.text, {gap: 9});
+  evidenceListForImage(candidates[0].evidence, inset, textWidth);
+
+  if (candidates.length > 1) {
+    y += 14;
+    line("다른 가까운 후보", 23, palette.accent, {weight: 800, gap: 10});
+  }
+  for (const [index, {character, distance, evidence}] of candidates.slice(1).entries()) {
+    const cardTop = y;
+    const x = inset + 17, max = textWidth - 34;
+    const size = 72, portraitY = cardTop + 18;
+    y += 15;
+    line((index + 2) + "위 · " + distance.title, 16, palette.accent, {x, max: max - 86, weight: 700});
+    line(character.name, 28, palette.name, {x, max: max - 86, weight: 800});
+    if (distance.text) line(distance.text, 16, palette.muted, {x, max: max - 86});
+    y = Math.max(y + 9, portraitY + size + 13);
+    profile(character, {x, max});
+    line(character.bio, 18, palette.text, {x, max, gap: 8});
+    evidenceListForImage(evidence, x, max);
+    supportingCards.push({top: cardTop, height: y + 11 - cardTop, portraitY, size, index: index + 1});
     y += 25;
-  });
-  if (answered) addText("반영한 답변 " + answered + "개 · 점수 차이는 100점 환산",17,mutedText,500,8);
-  addText("게임 이미지 © HoYoverse · SenseOS / 원신 위키",16,mutedText,500);
-  const height = y + 38;
-  canvas.width = width * 2;
-  canvas.height = height * 2;
-  pen.scale(2,2);
-  pen.fillStyle = cardFill;
-  pen.fillRect(0,0,width,height);
-  const background = pen.createLinearGradient(0,0,width,heroBottom);
-  background.addColorStop(0,cardStart);
-  background.addColorStop(1,cardEnd);
-  pen.fillStyle = background;
-  pen.fillRect(0,0,width,heroBottom);
-  const heroArt = await heroArtPromise;
+  }
+
+  if (answered) {
+    line("고른 답 " + answered + "개를 바탕으로 비교했어요. 점수 차이는 100점 환산 기준이에요.", 16, palette.muted, {gap: 5});
+  }
+  line("게임 이미지 © HoYoverse · HoYoWiki / 원신 위키", 15, palette.muted);
+  const height = y + 51;
+  const scale = Math.min(2, 4096 / height);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.ceil(height * scale);
+  pen.scale(scale, scale);
+
+  const outside = pen.createLinearGradient(0, 0, width, 540);
+  outside.addColorStop(0, palette.sky);
+  outside.addColorStop(1, palette.ground);
+  pen.fillStyle = outside;
+  pen.fillRect(0, 0, width, height);
+  pen.save();
+  pen.shadowColor = "#0006";
+  pen.shadowBlur = 22;
+  pen.shadowOffsetY = 8;
+  box(frame, heroTop, width - frame * 2, height - heroTop - frame, 24, palette.card);
+  pen.restore();
+
+  pen.save();
+  rounded(frame, heroTop, width - frame * 2, height - heroTop - frame, 24);
+  pen.clip();
+  const gradient = pen.createLinearGradient(frame, heroTop, width - frame, heroBottom);
+  gradient.addColorStop(0, palette.start);
+  gradient.addColorStop(1, palette.end);
+  pen.fillStyle = gradient;
+  pen.fillRect(frame, heroTop, width - 2 * frame, heroBottom - heroTop);
   pen.save();
   pen.beginPath();
-  pen.rect(0,0,width,heroBottom);
+  pen.rect(frame, heroTop, width - frame * 2, heroBottom - heroTop);
   pen.clip();
-  pen.globalAlpha = theme === "fatui" || theme === "witch" || theme === "shades" ? .23 : .18;
+  pen.globalAlpha = ["fatui", "witch", "shades"].includes(theme) ? .23 : .18;
   if (heroArt) {
-    const scale = Math.min(415 / heroArt.naturalWidth, (heroBottom+45) / heroArt.naturalHeight);
-    const artWidth = heroArt.naturalWidth * scale;
-    const artHeight = heroArt.naturalHeight * scale;
-    pen.drawImage(heroArt,455-artWidth/2,(heroBottom-artHeight)/2,artWidth,artHeight);
+    const ratio = Math.min(470 / heroArt.naturalWidth, (heroBottom - heroTop + 45) / heroArt.naturalHeight);
+    const w = heroArt.naturalWidth * ratio, h = heroArt.naturalHeight * ratio;
+    pen.drawImage(heroArt, 449 - w / 2, (heroBottom + heroTop - h) / 2, w, h);
   } else if (theme === "shades") {
     pen.strokeStyle = "#d8c9ff";
     pen.lineWidth = 5;
-    for (const [x,y] of [[475,95],[427,164],[523,164]]) {
+    for (const [x, top] of [[485, 169], [430, 241], [540, 241]]) {
       pen.beginPath();
-      pen.arc(x,y,73,0,Math.PI*2);
+      pen.arc(x, top, 82, 0, Math.PI * 2);
       pen.stroke();
     }
   }
   pen.restore();
-  pen.strokeStyle = accent;
-  pen.lineWidth = 2;
-  pen.strokeRect(19,19,width-38,height-38);
-  for (const tile of tiles) {
-    const x = width-padding-tile.size;
-    if (tile.point) {
-      const [sx,sy] = tile.point;
-      const sourceWidth = tile.image.naturalWidth / 12;
-      const sourceHeight = tile.image.naturalHeight / 11;
-      pen.drawImage(tile.image,sx*sourceWidth,sy*sourceHeight,sourceWidth,sourceHeight,x,tile.y,tile.size,tile.size);
-    } else {
-      const side = Math.min(tile.image.naturalWidth,tile.image.naturalHeight);
-      pen.drawImage(tile.image,(tile.image.naturalWidth-side)/2,(tile.image.naturalHeight-side)/2,side,side,x,tile.y,tile.size,tile.size);
+  pen.fillStyle = palette.divider;
+  pen.fillRect(frame, heroBottom, width - frame * 2, 1);
+  pen.restore();
+  rounded(frame, heroTop, width - frame * 2, height - heroTop - frame, 24);
+  pen.strokeStyle = palette.border;
+  pen.lineWidth = 1.5;
+  pen.stroke();
+
+  function drawPortrait(index, x, top, size, angle = 0) {
+    const character = candidates[index].character;
+    const image = portraits[index] || (character.portrait ? atlas : null);
+    pen.save();
+    pen.translate(x + size / 2, top + size / 2);
+    pen.rotate(angle);
+    const left = -size / 2;
+    if (angle) {
+      pen.shadowColor = "#0006";
+      pen.shadowBlur = 22;
+      pen.shadowOffsetY = 9;
+      box(left - 6, left - 6, size + 12, size + 12, 21, palette.portrait);
+      pen.shadowColor = "transparent";
+      box(left - 6, left - 6, size + 12, size + 12, 21, "#ffffff16", palette.border);
     }
+    box(left, left, size, size, angle ? 16 : 11, palette.portrait);
+    pen.save();
+    rounded(left, left, size, size, angle ? 16 : 11);
+    pen.clip();
+    if (!image) {
+      pen.fillStyle = palette.accent;
+      pen.font = "32px " + fontFamily;
+      pen.textAlign = "center";
+      pen.textBaseline = "middle";
+      pen.fillText("✦", 0, 0);
+    } else if (!portraits[index]) {
+      const [sx, sy] = character.portrait;
+      const w = image.naturalWidth / 12, h = image.naturalHeight / 11;
+      pen.drawImage(image, sx * w, sy * h, w, h, left, left, size, size);
+    } else {
+      const ratio = size / Math.max(image.naturalWidth, image.naturalHeight);
+      const w = image.naturalWidth * ratio, h = image.naturalHeight * ratio;
+      pen.drawImage(image, -w / 2, -h / 2, w, h);
+    }
+    pen.restore();
+    rounded(left, left, size, size, angle ? 16 : 11);
+    pen.strokeStyle = palette.portraitBorder;
+    pen.lineWidth = 1.3;
+    pen.stroke();
+    pen.restore();
   }
+
+  for (const card of supportingCards) {
+    box(inset, card.top, textWidth, card.height, 16, palette.ground, palette.border);
+    drawPortrait(card.index, width - inset - 17 - card.size, card.portraitY, card.size);
+  }
+  for (const card of evidenceCards) {
+    box(card.x, card.y, card.width, card.height, 8, palette.badge, palette.border);
+  }
+  drawPortrait(0, width - inset - portraitSize - 9, portraitTop, portraitSize, Math.PI / 60);
   pen.textBaseline = "top";
-  for (const row of rows) {
-    pen.font = row.font;
-    pen.fillStyle = row.color;
-    pen.fillText(row.content,padding,row.y);
+  for (const chip of [...elementBadge, ...traitBadges]) {
+    box(chip.x, chip.top, chip.w, 29, 15, palette.badge, palette.border);
+    pen.font = badgeFont;
+    pen.fillStyle = palette.badgeText;
+    pen.fillText(chip.label, chip.x + 13, chip.top + 5);
   }
+  for (const row of ink) {
+    pen.font = row.font;
+    pen.fillStyle = row.fill;
+    pen.fillText(row.text, row.x, row.y);
+  }
+
+  pen.font = "700 20px " + fontFamily;
+  pen.fillStyle = palette.name;
+  pen.fillText("티바트 성격 탐험", 71, 29);
+  box(40, 26, 23, 23, 9, palette.badge, palette.border);
+  pen.fillStyle = palette.accent;
+  pen.font = "16px " + fontFamily;
+  pen.fillText("✦", 44, 28);
+  pen.font = "600 15px " + fontFamily;
+  pen.textAlign = "right";
+  pen.fillStyle = palette.name;
+  pen.fillText("원신 " + gameVersion, width - 41, 32);
+
   const image = await new Promise((resolve,reject) => canvas.toBlob(
     blob => blob ? resolve(blob) : reject(new Error("PNG unavailable")), "image/png"));
   const download = document.createElement("a");
   const url = URL.createObjectURL(image);
   download.href = url;
-  download.download = "티바트-성격-테스트-" + candidates[0].character.name + ".png";
+  download.download = "티바트-성격-테스트-" + winner.name + ".png";
   document.body.append(download);
   try { download.click(); }
   finally {
     download.remove();
-    setTimeout(() => URL.revokeObjectURL(url),30000);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 }
 
