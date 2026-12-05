@@ -520,12 +520,21 @@ document.documentElement.style.setProperty("--portrait-sheet", "url(" + portrait
   const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const mobile = android || appleMobile;
-  const appLinks = android
-    ? {kakao: 'intent://launch#Intent;scheme=kakaotalk;package=com.kakao.talk;end', instagram: 'intent://instagram.com/#Intent;scheme=https;package=com.instagram.android;end'}
-    : {kakao: 'kakaotalk://launch', instagram: 'instagram://'};
+  const instagramLink = android
+    ? 'intent://instagram.com/#Intent;scheme=https;package=com.instagram.android;end'
+    : 'instagram://';
+  const kakaoEnabled = location.origin === 'https://genshin-personality-test.github.io';
+  if (kakaoEnabled) {
+    const sdk = document.createElement('script');
+    sdk.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
+    sdk.integrity = 'sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj';
+    sdk.crossOrigin = 'anonymous';
+    document.head.append(sdk);
+  }
   shareDialog.innerHTML = '<form method="dialog" class="sharing-top"><h2 id="sharing-title"></h2><button type="submit" class="quiet" aria-label="공유 창 닫기">닫기</button></form>'
     + '<div class="sharing-buttons"><button type="button" class="primary" data-send="copy">링크 복사하기</button>'
-    + (mobile ? '<a class="subtle" data-send="kakao" href="' + appLinks.kakao + '">카카오톡 앱 열기</a><a class="subtle" data-send="instagram" href="' + appLinks.instagram + '">인스타그램 앱 열기</a>' : '') + '</div>'
+    + (kakaoEnabled ? '<button type="button" class="subtle" data-send="kakao">카카오톡으로 보내기</button>' : '')
+    + (mobile ? '<a class="subtle" data-send="instagram" href="' + instagramLink + '">인스타그램 앱 열기</a>' : '') + '</div>'
     + '<p id="sharing-hint" class="sharing-hint"></p><p id="sharing-status" class="sharing-status" role="status"></p>'
     + '<input id="sharing-link" class="search" aria-label="직접 복사할 링크" readonly hidden>';
   document.body.append(shareDialog);
@@ -545,7 +554,7 @@ document.documentElement.style.setProperty("--portrait-sheet", "url(" + portrait
   function openShareDialog(share) {
     currentShare = share;
     title.textContent = share.heading;
-    hint.textContent = mobile ? '앱을 열면 원하는 대화에 링크를 붙여넣어 주세요. 앱이 열리지 않으면 Safari나 Chrome에서 다시 시도해 보세요.' : '복사한 링크를 카카오톡이나 인스타그램 메시지에 붙여넣을 수 있어요.';
+    hint.textContent = mobile ? '카카오톡에서는 받을 친구나 채팅방을 고를 수 있어요. 인스타그램은 앱을 연 뒤 DM에 링크를 붙여넣어 주세요.' : '카카오톡에서는 받을 친구나 채팅방을 고를 수 있어요.';
     status.textContent = '';
     link.value = share.url;
     link.hidden = true;
@@ -576,9 +585,25 @@ document.documentElement.style.setProperty("--portrait-sheet", "url(" + portrait
     const share = currentShare;
     link.hidden = true;
     status.textContent = '';
+    if (method === 'kakao') {
+      try {
+        const kakao = window.Kakao;
+        if (!kakao?.Share) throw new Error('Kakao Share unavailable');
+        if (!kakao.isInitialized()) kakao.init('fb33d7244596aa18eed45ddce0890e7c');
+        kakao.Share.sendDefault({
+          objectType: 'text',
+          text: share.message,
+          link: { mobileWebUrl: share.url, webUrl: share.url },
+          buttonTitle: share.heading === '결과 공유하기' ? '결과 보기' : '테스트 시작하기'
+        });
+        return;
+      } catch (error) {
+        console.warn('Kakao Talk sharing could not open:', error.message);
+      }
+    }
     const copied = await copyShareLink(share.url);
     if (currentShare !== share || !shareDialog.open) return;
-    const pasteWhere = method === 'kakao' ? ' 카카오톡 대화창에 붙여넣어 주세요.'
+    const pasteWhere = method === 'kakao' ? ' 공유 창을 열 수 없어 링크를 준비했어요. 카카오톡 대화창에 붙여넣어 주세요.'
       : method === 'instagram' ? ' 인스타그램 메시지에 붙여넣어 주세요.' : '';
     status.textContent = (copied ? '링크를 복사했어요.' : '아래 링크를 직접 복사해 주세요.') + pasteWhere;
   });
