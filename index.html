@@ -215,7 +215,7 @@ body:is([data-theme="바람"],[data-theme="얼음"]) .result-body .primary {colo
 .spoiler[data-open] .spoiler-value {color:inherit}
 .spoiler:is([data-open],[data-selecting]) .spoiler-mask {visibility:hidden}
 .spoiler[data-selecting]:not([data-open]) {background:#396087}
-.spoiler-toggle {display:inline-block;margin:0 0 .4em;padding:.3em .64em;color:inherit;font-size:.84em}
+.spoiler:focus-visible {outline:2px solid var(--light,var(--gold));outline-offset:3px}
 .spoiler-demo .profile-copy {max-width:61ch}
 .background-art.focalors img,.background-art.anastasya img {
  position:absolute;left:60%;top:50%;width:auto;height:117%;
@@ -478,24 +478,36 @@ function spoilerMask(text) {
 }
 function profileParagraph(character, paragraph) {
   return character.id === "furina"
-    ? `<p class="profile-history"><button class="subtle spoiler-toggle" type="button" aria-expanded="false">스포일러 보기</button><span class="spoiler"><span class="spoiler-mask" aria-hidden="true">${clean(spoilerMask(paragraph))}</span><span class="spoiler-value" aria-hidden="true">${clean(paragraph)}</span></span></p>`
+    ? `<p class="profile-history"><span class="spoiler" role="button" tabindex="0" aria-expanded="false" aria-label="가려진 스포일러 열기"><span class="spoiler-mask" aria-hidden="true">${clean(spoilerMask(paragraph))}</span><span class="spoiler-value" aria-hidden="true">${clean(paragraph)}</span></span></p>`
     : `<p class="profile-history">${clean(paragraph)}</p>`;
 }
-document.addEventListener("click", event => {
-  const button = event.target.closest(".spoiler-toggle");
-  if (!button) return;
-  const spoiler = button.nextElementSibling;
+function hasSpoilerSelection(spoiler, selection = document.getSelection()) {
+  return Boolean(selection && !selection.isCollapsed && selection.containsNode(spoiler.querySelector(".spoiler-value"),true));
+}
+function toggleSpoiler(spoiler) {
   const open = spoiler.toggleAttribute("data-open");
-  button.setAttribute("aria-expanded", String(open));
-  button.textContent = open ? "스포일러 다시 가리기" : "스포일러 보기";
-  spoiler.querySelector(".spoiler-value").setAttribute("aria-hidden", String(!open));
+  const value = spoiler.querySelector(".spoiler-value");
+  spoiler.setAttribute("aria-expanded",String(open));
+  spoiler.setAttribute("aria-label",open ? value.textContent + " 다시 가리기" : "가려진 스포일러 열기");
+  value.setAttribute("aria-hidden",String(!open));
+}
+document.addEventListener("click",event => {
+  const spoiler = event.target.closest(".spoiler");
+  if (spoiler && !hasSpoilerSelection(spoiler)) toggleSpoiler(spoiler);
 });
-document.addEventListener("selectionchange", () => {
+document.addEventListener("keydown",event => {
+  const spoiler = event.target.closest(".spoiler");
+  if (!spoiler || event.repeat || !["Enter"," "].includes(event.key)) return;
+  event.preventDefault();
+  toggleSpoiler(spoiler);
+});
+document.addEventListener("selectionchange",() => {
   const selection = document.getSelection();
   for (const spoiler of document.querySelectorAll(".spoiler")) {
-    spoiler.toggleAttribute("data-selecting", Boolean(selection && !selection.isCollapsed && selection.containsNode(spoiler.querySelector(".spoiler-value"), true)));
+    spoiler.toggleAttribute("data-selecting",hasSpoilerSelection(spoiler,selection));
   }
 });
+
 function renderResult(characters, gaps = [], shared = false) {
   view = "result";
   const [winner] = characters;
