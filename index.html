@@ -1123,7 +1123,7 @@ const sharing = (() => {
     </div>
     <div class="sharing-buttons" id="sharing-link-actions">
       <button type="button" class="primary" data-send="copy">링크 복사하기</button>
-      <button type="button" class="subtle" data-send="native">SNS 공유하기</button>
+      <button type="button" class="subtle" data-send="native" hidden>SNS 공유하기</button>
     </div>
     <p id="sharing-hint" class="sharing-hint" hidden></p>
     <p id="sharing-status" class="sharing-status" role="status"></p>
@@ -1142,6 +1142,7 @@ const sharing = (() => {
   const resultActions = dialog.querySelector('#sharing-result-actions');
   const linkActions = dialog.querySelector('#sharing-link-actions');
   const back = dialog.querySelector('[data-send="back"]');
+  const nativeShare = dialog.querySelector('[data-send="native"]');
   const testUrl = new URL(location.protocol === 'file:' ? 'https://genshin-personality-test.github.io/' : location.href);
   testUrl.hash = '';
   testUrl.search = '';
@@ -1156,9 +1157,11 @@ const sharing = (() => {
     linkActions.hidden = panel === 'result';
     back.hidden = panel !== 'resultLink';
     hint.hidden = panel === 'result';
-    hint.textContent = typeof navigator.share === 'function'
+    const canShare = typeof navigator.share === 'function';
+    nativeShare.hidden = !canShare;
+    hint.textContent = canShare
       ? 'SNS 공유하기를 누르면 기기의 공유 메뉴가 열려요.'
-      : '이 브라우저에서는 링크 복사하기를 이용해 주세요.';
+      : '링크를 복사한 뒤 보낼 채팅창에 붙여넣어 주세요.';
     status.textContent = '';
     link.hidden = true;
     link.value = currentShare.url;
@@ -1204,7 +1207,7 @@ const sharing = (() => {
 
     if (action === 'copy') {
       const copied = await copyLink(share.url);
-      if (isCurrent()) status.textContent = copied ? '링크를 복사했어요.' : '아래 링크를 직접 복사해 주세요.';
+      if (isCurrent()) status.textContent = copied ? '링크를 복사했어요. 보낼 채팅창에 붙여넣어 주세요.' : '아래 링크를 길게 눌러 직접 복사해 주세요.';
       return;
     }
 
