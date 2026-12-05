@@ -526,6 +526,57 @@ function evidenceList(reasons, character) {
   </li>`).join("")}</ol>`;
 }
 
+const sharedTraitCopy = {
+  lead: ["사람들이 움직일 방향을 잡는 편", "여럿이 각자 급한 일부터 붙들고 있을 때, 먼저 해야 할 일과 맡을 사람을 정하는 쪽이에요. 혼자 모든 일을 도맡는 것보다 각자 판단하고 움직일 수 있게 역할을 정리하는 데 힘을 써요."],
+  service: ["도움을 손에 잡히는 일로 바꾸는 편", "누군가 곤란해하면 응원만 건네고 돌아서기보다, 지금 당장 대신할 일이나 같이 해결할 일을 찾아요. 큰일을 해줬다는 인상보다 상대의 짐이 실제로 조금 가벼워졌는지가 중요해요."],
+  upkeep: ["한 번 해결하고 난 뒤도 챙기는 편", "급한 문제가 끝나면 누구나 한숨 돌리지만, 이 캐릭터는 같은 문제가 반복되지 않도록 뒤를 정리해요. 꾸준히 돌아가야 하는 일에서 작은 빈틈을 발견하고 메우는 힘이 있어요."],
+  precision: ["작은 차이에서 완성도를 보는 편", "겉으로는 다 끝난 일처럼 보여도 한 번 더 손보면 나아질 자리가 눈에 들어오는 쪽이에요. 대충 비슷한 결과에 만족하기보다, 직접 확인하고 고쳐서 자신이 믿을 만한 수준까지 끌어올려요."],
+  order: ["판단할 기준을 먼저 챙기는 편", "상황이 복잡해질수록 어떤 기준으로 결정할지부터 생각해요. 누가 말했느냐에 따라 판단이 흔들리기보다, 다음번에도 같은 이유를 설명할 수 있는 결정을 중요하게 봐요."],
+  risk: ["필요한 순간엔 먼저 움직이는 편", "모든 조건이 맞아떨어지기까지 기다리기보다, 지금 놓치면 돌아오지 않을 기회가 있는지 살펴요. 위험이 있다는 걸 알아도 얻을 만한 것이 분명하다면 직접 부딪쳐 보는 쪽이에요."],
+  steward: ["결정이 남길 책임까지 보는 편", "일을 해결하는 것만큼 그 결정의 부담이 누구에게 돌아가는지도 중요하게 여겨요. 자신이 감당할 수 있는 몫을 돌아보고, 지켜야 할 사람이나 약속이 생기면 행동으로 책임지려 해요."],
+  visible: ["분위기가 굳어 있을 때 먼저 나서는 편", "사람들이 서로 눈치만 보고 있으면 말 한마디나 작은 행동으로 흐름을 바꾸는 쪽이에요. 눈에 띄는 걸 즐기는 순간도 있지만, 그 존재감이 사람들을 한자리에 모으는 힘이 되기도 해요."],
+  people: ["어떤 관계인지에 따라 마음을 여는 편", "사람에게 다가가는 속도가 늘 같지는 않아요. 처음부터 속을 다 내보이기보다 함께 보낸 시간으로 신뢰를 확인하고, 자기 사람이라고 느끼면 그 관계에 마음을 오래 써요."],
+  empathy: ["상대가 말할 속도를 기다려 주는 편", "누가 힘들어 보인다고 해서 사정을 캐묻거나 답부터 정해주지 않아요. 지금 필요한 게 조언인지, 잠깐 기다려 주는 건지 살핀 다음 그에 맞는 방식으로 곁에 있으려 해요."],
+  reserve: ["가까운 사이에도 자기 속도를 지키는 편", "주변에서 결론을 재촉해도 혼자 생각을 정리할 시간부터 가지려 해요. 조용히 있는 시간은 관계를 피하기 위한 것일 수도 있지만, 무엇을 언제 말할지 스스로 정하는 방식이기도 해요."],
+  tactics: ["지금 손에 있는 선택지를 따져 보는 편", "무작정 힘을 보태기보다 어떤 행동이 실제로 상황을 바꿔 놓을지 먼저 살펴요. 상대가 원하는 것과 자신이 내어줄 수 있는 범위를 함께 재다 보니, 겉보기보다 판단에 신중한 면이 있어요."],
+  reason: ["그럴듯한 설명보다 확인할 단서를 보는 편", "분위기가 한쪽으로 기울어도 어떤 일이 실제로 벌어졌는지부터 되짚어 봐요. 누군가의 말 한마디로 결론짓기보다 앞뒤 맥락을 맞춰 보고, 납득이 되는 설명을 찾으려 해요."],
+  express: ["말이나 작품에 자기 표현이 드러나는 편", "같은 내용도 어떤 말투와 방식으로 전하느냐에 따라 다르게 전해진다고 봐요. 그래서 감정을 전하거나 분위기를 바꾸고 싶을 때, 자신이 익숙한 표현 방식을 골라 분위기를 움직여요."],
+  creative: ["익숙한 방법에 자기 생각을 보태는 편", "주어진 틀을 충실히 따르는 데서 끝내기보다 그 안에서 바꿔볼 수 있는 부분을 찾아요. 생각만 하는 시간도 즐기지만, 자기 손으로 만들어 보고 의도한 대로 됐는지 확인할 때 성향이 더 잘 드러나요."],
+  novel: ["계획 밖에도 재미를 남겨두는 편", "미리 정한 길이 있어도 그날 더 흥미로운 일이 눈에 들어오면 방향을 바꿀 여지를 남겨요. 새로운 걸 한다는 기분은 큰 모험뿐 아니라 평소에는 안 하던 작은 선택에서도 생겨요."],
+  grit: ["막힌 곳에서 다음 시도를 생각하는 편", "한 번 뜻대로 안 됐다고 그대로 끝내기보다, 무엇을 바꾸면 다시 해볼 수 있을지 떠올려요. 무작정 같은 일을 반복하기보다 지난번에 배운 점을 다음 시도에 써먹는 데 강점이 있어요."],
+  blunt: ["중요한 말은 돌려서 전하지 않는 편", "생각과 다른데도 분위기 때문에 맞장구치는 일이 익숙하지 않아요. 그래서 말이 낯설거나 단호하게 들릴 수 있지만, 무엇을 원하고 어디서 선을 긋는지는 비교적 분명해요."]
+};
+
+const sharedCharacterCopy = {
+  ororon: [
+    ["혼자 보내는 시간은 좋아하고, 소중한 사람은 챙겨요", "올로룬은 텃밭을 돌보고 동물들 곁에서 지낼 때 편안해해요. 사교적인 자리에 자주 얼굴을 내미는 사람은 아니지만, 시틀라리처럼 자신을 돌봐준 사람에게 받은 마음은 가볍게 넘기지 않아요. 한동안 연락이 뜸해도 상대가 정말 도움이 필요할 때는 먼저 움직이는 모습을 떠올리면 가까워요."],
+    ["말은 엉뚱하게 나와도 마음은 행동으로 드러나요", "남의 말을 예상 밖으로 받아들여 대화가 엉뚱한 데로 새기도 하고, 생각을 그럴듯하게 포장하는 데 익숙하지 않아요. 그 때문에 무심해 보일 때도 있지만, 자신이 중요하게 여기는 일에는 망설이던 평소와 달리 발 벗고 나서요. 친한 사이에서 마음을 길게 설명하기보다 먼저 할 수 있는 일을 챙기는 쪽에 가까워요."]
+  ],
+  columbina: [
+    ["관계가 깊어지는 속도를 스스로 정해요", "콜롬비나는 주위에서 친근하게 다가온다고 바로 그 기대에 맞추지 않아요. 먼저 그 사람과 함께 있을 때 어떤 기분인지 살피고, 편안함을 느끼는 상대에게 조금씩 마음을 내주는 쪽이에요."],
+    ["주변에서 붙여 준 이름보다 내가 느끼는 소속감을 살펴요", "어떤 곳에 오래 있었다고 해서 그 집단이 자신에게 기대하는 모습까지 그대로 받아들이지는 않아요. 자신이 실제로 애정을 느끼는 사람과 장소를 알아가면서 어디에 머물고 싶은지 판단해요."]
+  ],
+  chiori: [
+    ["취향을 설명할 때 목소리가 또렷해요", "치오리는 옷을 만들 때 유행이나 관례만 따르기보다 자신이 그리고 있는 형태를 먼저 생각해요. 상대가 까다롭더라도 그 요구가 작품에 정말 도움이 되는지 따져 보고, 지키고 싶은 기준은 분명히 말해요."],
+    ["자기 기준과 자기 사람을 함께 지켜요", "가게를 혼자 꾸려가는 독립적인 인물이지만, 단골과 동료에게 문제가 생기면 남의 일처럼 넘기지 않아요. 중요한 사람을 챙기는 방식도 달콤한 말보다는 필요한 말을 바로 하고 실제로 움직이는 쪽에 가까워요."]
+  ]
+};
+
+function sharedTraits(character) {
+  return sharedCharacterCopy[character.id] || Object.entries(getVector(character.tags,[1,.83,.71]))
+    .filter(([axis]) => sharedTraitCopy[axis])
+    .sort((a,b) => b[1] - a[1])
+    .slice(0,2)
+    .map(([axis]) => sharedTraitCopy[axis]);
+}
+
+function sharedTraitList(character) {
+  const traits = sharedTraits(character);
+  return '<p class="profile-bio match-summary">' + clean(character.bio) + '</p>' +
+    (traits.length ? '<ol class="match-reasons shared-traits">' + traits.map(([title,text]) =>
+      '<li><h3>' + clean(title) + '</h3><p>' + clean(text) + '</p></li>').join("") + '</ol>' : "");
+}
+
 const pointFormatter = new Intl.NumberFormat("ko-KR", {maximumFractionDigits:2});
 function gapLabel(gap) {
   if (gap === null) return {title:"다른 결과 후보", text:""};
@@ -643,7 +694,7 @@ function renderResult(characters, gaps = [], shared = false) {
     <div class="result-body">
     <section class="match-section" aria-labelledby="match-heading">
       <h2 id="match-heading">${shared || !winnerEvidence.length ? "닮은 성향" : "왜 " + clean(winner.name) + matchParticle(winner.name) + " 닮았을까요?"}</h2>
-      ${winnerEvidence.length ? evidenceList(winnerEvidence,winner) : `<p class="profile-bio match-summary">${clean(winner.bio)}</p>`}
+      ${winnerEvidence.length ? evidenceList(winnerEvidence,winner) : sharedTraitList(winner)}
     </section>
     <section class="result-profile" aria-labelledby="result-profile-heading">
       <h2 id="result-profile-heading">어떤 캐릭터인가요?</h2>
@@ -799,6 +850,17 @@ async function saveResultImage(candidates, answered) {
     23, palette.accent, {weight: 800, gap: 8});
   line(winner.bio, 20, palette.text, {gap: 9});
   evidenceListForImage(leadingEvidence, inset, textWidth);
+  if (!leadingEvidence.length) {
+    for (const [title,text] of sharedTraits(winner)) {
+      const top = y;
+      y += 9;
+      const layout = {x: inset + 13, max: textWidth - 26, gap: 6};
+      line(title, 20, palette.name, {...layout, weight: 700});
+      line(text, 17, palette.text, layout);
+      evidenceCards.push({x: inset, y: top, width: textWidth, height: y - top});
+      y += 7;
+    }
+  }
   y += 15;
   line("어떤 캐릭터인가요?", 21, palette.accent, {weight: 800, gap: 5});
   line(shortProfile(winner), 19, palette.name, {gap: 10});
