@@ -207,14 +207,13 @@ body:is([data-theme="바람"],[data-theme="얼음"]) .result-body .primary {colo
 .celestia-mark i:nth-child(3) {top:67px;left:80px}
 .result-banner .portrait-remote img {object-fit:contain}
 .result-banner .portrait-remote:has(img) > span {visibility:hidden}
-.spoiler {position:relative;display:grid;grid-template-areas:"content";line-height:inherit;cursor:text;user-select:text;padding:.25em .36em;border-radius:.3em;background:color-mix(in srgb,currentColor 10%,transparent)}
+.spoiler {position:relative;display:grid;grid-template-areas:"content";line-height:inherit;cursor:text;user-select:text}
 .spoiler-mask,.spoiler-value {grid-area:content;overflow-wrap:anywhere}
-.spoiler-mask {position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none;letter-spacing:.11em;color:#a9ddff;padding:.25em .36em}
+.spoiler-mask {position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none;letter-spacing:.11em;color:#a9ddff}
 .spoiler-value {position:relative;color:transparent;user-select:text}
 .spoiler-value::selection {color:#12243d;background:#b9defa}
 .spoiler[data-open] .spoiler-value {color:inherit}
 .spoiler:is([data-open],[data-selecting]) .spoiler-mask {visibility:hidden}
-.spoiler[data-selecting]:not([data-open]) {background:#396087}
 .spoiler:focus-visible {outline:2px solid var(--light,var(--gold));outline-offset:3px}
 .spoiler-demo .profile-copy {max-width:61ch}
 .background-art.focalors img,.background-art.anastasya img {
@@ -661,9 +660,7 @@ async function saveResultImage(candidates, answered) {
     line(character.intro, 21, palette.name, {...options, weight: 700, gap: 7});
     for (const paragraph of character.id === "furina" ? character.profile : character.profile.slice(0, 1)) {
       if (character.id === "furina") {
-        const start = y;
         line(spoilerMask(paragraph), 19, palette.muted, {...options, gap: 9});
-        evidenceCards.push({x: options.x ?? inset, y: start - 3, width: options.max ?? textWidth, height: y - start - 1});
       } else line(paragraph, 19, palette.text, {...options, gap: 8});
     }
   }
