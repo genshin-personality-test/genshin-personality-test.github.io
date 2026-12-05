@@ -164,10 +164,11 @@ function atHome(focus = true) {
   show(`<section class="hero"><span class="compass" aria-hidden="true">✦</span><div class="hero-copy">
     <p class="kicker">원신 성격 테스트</p><h1 tabindex="-1">티바트에서<br>나와 닮은 <em>사람은?</em></h1>
     <p class="intro">약속이 틀어졌을 때, 친구가 힘들 때, 주말에 짬이 났을 때. 평소의 나라면 어떻게 할까요?</p>
-    <div class="mode-actions"><button class="primary" id="start-detail" type="button">자세히 풀기 · 24문항</button><button class="subtle" id="start" type="button">빠르게 풀기 · 12문항</button></div>
+    <div class="mode-actions"><button class="primary" id="start-detail" type="button">자세히 풀기 · 24문항</button><button class="subtle" id="start" type="button">빠르게 풀기 · 12문항</button><button class="quiet" id="share-home" type="button">테스트 공유하기</button></div>
     <p class="hero-meta"><span>원신 ${clean(gameVersion)} 반영 중</span><span>캐릭터 ${roster.length}명</span></p></div></section>`,focus);
   document.getElementById("start").onclick = () => start(coreQuestions);
   document.getElementById("start-detail").onclick = () => start(extendedQuestions);
+  document.getElementById("share-home").onclick = sharing.openTest;
 }
 function start(mode = questions) {
   clearSharedHash();
@@ -296,7 +297,6 @@ function renderResult(characters, gaps = [], shared = false) {
     ${profileMarkup(character)}
     <p class="profile-bio">${clean(character.bio)}</p>${evidence.length ? evidenceList(evidence) : ""}</article>`;
   const accent = colors[winner.element] ?? colors.주인공;
-  const hosted = /^https?:$/.test(location.protocol) && !["localhost","127.0.0.1","[::1]"].includes(location.hostname);
   show(`<section class="panel frame result-top" style="--accent:${accent}">
     <p class="kicker">${shared ? "공유된 티바트 성격 결과" : "1위 · 가장 닮은 캐릭터"}</p>
     <div class="portrait-row result-hero">${portraitMarkup(winner,true)}<div><h1 tabindex="-1">${clean(winner.name)}</h1>
@@ -307,7 +307,7 @@ function renderResult(characters, gaps = [], shared = false) {
     ${candidates.length > 1 ? `<h2>다른 가까운 후보</h2><div class="others result-candidates">${candidates.slice(1).map(secondary).join("")}</div>` : ""}
     ${shared ? "" : `<p class="result-basis">고른 답 ${answered}개를 바탕으로 비교했어요. 점수 차이는 100점 환산 기준이에요.</p>`}
     <p class="art-credit">게임 이미지 © HoYoverse · <a href="https://senseos.gg/wiki/genshin-impact/characters/" target="_blank" rel="noopener">플레이어블 도감</a> · <a href="https://genshin-impact.fandom.com/wiki/Four_Shades" target="_blank" rel="noopener">네 그림자</a> · <a href="https://genshin-impact.fandom.com/wiki/Eleven_Fatui_Harbingers" target="_blank" rel="noopener">우인단 집행관</a></p>
-    <div class="actions"><button type="button" id="save-image" class="primary">결과 이미지 저장</button>${hosted ? '<button type="button" id="share" class="subtle">결과 링크 복사</button>' : ""}<button type="button" id="again" class="subtle">${shared ? "나도 테스트하기" : "다시 시작"}</button>${shared ? "" : '<button type="button" id="answers" class="quiet">답변 다시 보기</button>'}</div>
+    <div class="actions"><button type="button" id="share-result" class="primary">결과 공유하기</button><button type="button" id="share-test" class="subtle">테스트 공유하기</button><button type="button" id="again" class="subtle">${shared ? "나도 테스트하기" : "다시 시작"}</button>${shared ? "" : '<button type="button" id="answers" class="quiet">답변 다시 보기</button>'}</div>
     <p role="status" class="notice" id="notice"></p></section>`);
   for (const image of app.querySelectorAll(".portrait-remote img")) {
     const hide = () => { image.hidden = true; };
@@ -316,53 +316,10 @@ function renderResult(characters, gaps = [], shared = false) {
   }
   document.getElementById("again").onclick = () => shared ? atHome() : start();
   document.getElementById("answers")?.addEventListener("click", () => { position = questions.length - 1; renderQuestion(); });
-  const imageButton = document.getElementById("save-image");
-  imageButton.onclick = async () => {
-    const notice = document.getElementById("notice");
-    clearTimeout(noticeTimer);
-    imageButton.disabled = true;
-    try {
-      await saveResultImage(candidates, shared ? 0 : answered, accent);
-      notice.textContent = "결과 이미지를 저장했어요.";
-    } catch {
-      notice.textContent = "이미지를 저장할 수 없었어요. 잠시 후 다시 시도해 주세요.";
-    } finally {
-      imageButton.disabled = false;
-    }
-  };
-  const shareButton = document.getElementById("share");
-  if (shareButton) shareButton.onclick = async () => {
-    const shareValue = location.href.split("#")[0] + "#result=" + characters.map(character => character.id).join(",")
-      + (gaps.some(Number.isFinite) ? ";g=" + gaps.map(gap => Number.isFinite(gap) ? gap.toPrecision(10) : "").join(",") : "");
-    const notice = document.getElementById("notice");
-    clearTimeout(noticeTimer);
-    try {
-      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(shareValue);
-      else {
-        const input = document.createElement("textarea");
-        input.value = shareValue;
-        input.style.position = "fixed";
-        input.style.left = "-9999px";
-        document.body.append(input);
-        input.select();
-        const copied = document.execCommand("copy");
-        input.remove();
-        shareButton.focus();
-        if (!copied) throw Error("Clipboard unavailable");
-      }
-      notice.textContent = "결과 링크를 복사했어요.";
-      noticeTimer = setTimeout(() => { notice.textContent = ""; }, 3800);
-    } catch {
-      const field = document.createElement("input");
-      field.className = "search";
-      field.value = shareValue;
-      field.readOnly = true;
-      field.setAttribute("aria-label", "직접 복사할 결과");
-      notice.replaceChildren(field);
-      field.focus();
-      field.select();
-    }
-  };
+  document.getElementById("share-result").onclick = () => sharing.openResult(
+    characters, gaps, () => saveResultImage(candidates, shared ? 0 : answered, accent)
+  );
+  document.getElementById("share-test").onclick = sharing.openTest;
 }
 
 function loadExportPortrait(source, anonymous = false) {
@@ -504,49 +461,77 @@ window.addEventListener("hashchange", () => {
   if (shared) renderResult(shared.characters,shared.gaps,true);
   else if (view === "result") atHome();
 });
-if (initialShare) renderResult(initialShare.characters,initialShare.gaps,true);
-else atHome(false);
 const versionLabel = document.getElementById("game-version");
 if (versionLabel) versionLabel.textContent = gameVersion;
 document.documentElement.style.setProperty("--portrait-sheet", "url(" + portraitAtlas + ")");
 
 
-// Share the test or a specific result using the same dialog.
-(() => {
-  const shareDialog = document.createElement('dialog');
-  shareDialog.id = 'sharing-options';
-  shareDialog.setAttribute('aria-labelledby', 'sharing-title');
-  shareDialog.innerHTML = '<form method="dialog" class="sharing-top"><h2 id="sharing-title"></h2><button type="submit" class="quiet" aria-label="공유 창 닫기">닫기</button></form>'
-    + '<div class="sharing-buttons"><button type="button" class="primary" data-send="copy">링크 복사하기</button><button type="button" class="subtle" data-send="native">SNS 공유하기</button></div>'
-    + '<p id="sharing-hint" class="sharing-hint"></p><p id="sharing-status" class="sharing-status" role="status"></p>'
-    + '<input id="sharing-link" class="search" aria-label="직접 복사할 링크" readonly hidden>';
-  document.body.append(shareDialog);
+// Share either the test or the current result.
+const sharing = (() => {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'sharing-options';
+  dialog.className = 'catalog';
+  dialog.setAttribute('aria-labelledby', 'sharing-title');
+  dialog.innerHTML = `
+    <form method="dialog" class="sharing-top">
+      <h2 id="sharing-title"></h2>
+      <button type="submit" class="quiet" aria-label="공유 창 닫기">닫기</button>
+    </form>
+    <div class="sharing-buttons" id="sharing-result-actions" hidden>
+      <button type="button" class="primary" data-send="save">결과 이미지 저장</button>
+      <button type="button" class="subtle" data-send="result-link">결과 페이지 공유</button>
+    </div>
+    <div class="sharing-buttons" id="sharing-link-actions">
+      <button type="button" class="primary" data-send="copy">링크 복사하기</button>
+      <button type="button" class="subtle" data-send="native">SNS 공유하기</button>
+    </div>
+    <p id="sharing-hint" class="sharing-hint" hidden></p>
+    <p id="sharing-status" class="sharing-status" role="status"></p>
+    <input id="sharing-link" class="search" aria-label="직접 복사할 링크" readonly hidden>
+    <button type="button" class="quiet" data-send="back" hidden>결과 공유 메뉴로</button>`;
+  document.body.append(dialog);
+
   const design = document.createElement('style');
   design.textContent = '#sharing-options{width:min(420px,calc(100% - 28px));padding:22px;overflow:auto} .sharing-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px} .sharing-top h2{font-size:1.25rem;margin:0} .sharing-buttons{display:grid;gap:8px} .sharing-buttons button{width:100%;min-height:44px} .sharing-hint,.sharing-status{font-size:.9rem;line-height:1.5;color:var(--muted);margin:10px 0 0}.sharing-status:empty{display:none} #sharing-options [hidden]{display:none} #sharing-link{margin-top:12px}';
   document.head.append(design);
-  const title = shareDialog.querySelector('h2');
-  const hint = shareDialog.querySelector('#sharing-hint');
-  const status = shareDialog.querySelector('#sharing-status');
-  const link = shareDialog.querySelector('#sharing-link');
+
+  const title = dialog.querySelector('h2');
+  const hint = dialog.querySelector('#sharing-hint');
+  const status = dialog.querySelector('#sharing-status');
+  const link = dialog.querySelector('#sharing-link');
+  const resultActions = dialog.querySelector('#sharing-result-actions');
+  const linkActions = dialog.querySelector('#sharing-link-actions');
+  const back = dialog.querySelector('[data-send="back"]');
   const testUrl = new URL(location.protocol === 'file:' ? 'https://genshin-personality-test.github.io/' : location.href);
   testUrl.hash = '';
   testUrl.search = '';
   if (testUrl.pathname.endsWith('/index.html')) testUrl.pathname = testUrl.pathname.slice(0, -10);
   let currentShare;
+  let panel;
 
-  function openShareDialog(share) {
-    currentShare = share;
-    title.textContent = share.heading;
+  function showPanel(next, focus = false) {
+    panel = next;
+    title.textContent = {test: '테스트 공유하기', result: '결과 공유하기', resultLink: '결과 페이지 공유'}[panel];
+    resultActions.hidden = panel !== 'result';
+    linkActions.hidden = panel === 'result';
+    back.hidden = panel !== 'resultLink';
+    hint.hidden = panel === 'result';
     hint.textContent = typeof navigator.share === 'function'
       ? 'SNS 공유하기를 누르면 기기의 공유 메뉴가 열려요.'
       : '이 브라우저에서는 링크 복사하기를 이용해 주세요.';
     status.textContent = '';
-    link.value = share.url;
     link.hidden = true;
-    shareDialog.showModal();
+    link.value = currentShare.url;
+    if (focus) dialog.querySelector(panel === 'result' ? '[data-send="result-link"]' : '[data-send="copy"]').focus();
   }
 
-  async function copyShareLink(url) {
+  function open(share, next) {
+    currentShare = share;
+    showPanel(next);
+    dialog.showModal();
+  }
+
+  async function copyLink(url) {
     try {
       await navigator.clipboard.writeText(url);
       return true;
@@ -564,66 +549,66 @@ document.documentElement.style.setProperty("--portrait-sheet", "url(" + portrait
     }
   }
 
-  shareDialog.addEventListener('click', async (event) => {
+  dialog.addEventListener('click', async event => {
     const button = event.target.closest('[data-send]');
     if (!button || !currentShare) return;
+    const action = button.dataset.send;
+    if (action === 'result-link') { showPanel('resultLink', true); return; }
+    if (action === 'back') { showPanel('result', true); return; }
+
     const share = currentShare;
+    const selectedPanel = panel;
+    const isCurrent = () => currentShare === share && panel === selectedPanel && dialog.open;
     link.hidden = true;
     status.textContent = '';
 
-    if (button.dataset.send === 'native') {
-      if (typeof navigator.share !== 'function') {
-        status.textContent = '이 브라우저에서는 기본 공유 메뉴를 열 수 없어요. 링크 복사하기를 이용해 주세요.';
-        return;
-      }
-      button.disabled = true;
-      try {
-        await navigator.share({title: share.message, url: share.url});
-        if (currentShare === share && shareDialog.open) shareDialog.close();
-      } catch (error) {
-        if (error.name !== 'AbortError' && currentShare === share && shareDialog.open) {
-          status.textContent = '공유 메뉴를 열지 못했어요. 링크 복사하기를 이용해 주세요.';
-        }
-      } finally {
-        button.disabled = false;
-      }
+    if (action === 'copy') {
+      const copied = await copyLink(share.url);
+      if (isCurrent()) status.textContent = copied ? '링크를 복사했어요.' : '아래 링크를 직접 복사해 주세요.';
       return;
     }
 
-    const copied = await copyShareLink(share.url);
-    if (currentShare !== share || !shareDialog.open) return;
-    status.textContent = copied ? '링크를 복사했어요.' : '아래 링크를 직접 복사해 주세요.';
+    if (action === 'native' && typeof navigator.share !== 'function') {
+      status.textContent = '이 브라우저에서는 기본 공유 메뉴를 열 수 없어요. 링크 복사하기를 이용해 주세요.';
+      return;
+    }
+
+    button.disabled = true;
+    try {
+      if (action === 'save') {
+        status.textContent = '결과 이미지를 준비하고 있어요.';
+        await share.saveImage();
+        if (isCurrent()) status.textContent = '결과 이미지 다운로드를 시작했어요.';
+      } else {
+        await navigator.share({title: share.message, url: share.url});
+        if (isCurrent()) dialog.close();
+      }
+    } catch (error) {
+      if (isCurrent() && error.name !== 'AbortError') {
+        status.textContent = action === 'save'
+          ? '이미지를 저장할 수 없었어요. 잠시 후 다시 시도해 주세요.'
+          : '공유 메뉴를 열지 못했어요. 링크 복사하기를 이용해 주세요.';
+      }
+    } finally {
+      button.disabled = false;
+    }
   });
 
-  function addHomeShare() {
-    const actions = app.querySelector('.mode-actions');
-    if (!actions) return;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'quiet';
-    button.textContent = '테스트 공유하기';
-    button.onclick = () => openShareDialog({heading: '테스트 공유하기', message: '원신 캐릭터 성격 테스트', url: testUrl.href});
-    actions.append(button);
+  function openTest() {
+    open({message: '원신 캐릭터 성격 테스트', url: testUrl.href}, 'test');
   }
 
-  function addResultShare(characters, gaps) {
-    const button = app.querySelector('#share');
-    if (!button) return;
+  function openResult(characters, gaps, saveImage) {
     const url = new URL(testUrl);
     url.hash = 'result=' + characters.map(character => character.id).join(',')
       + (gaps.some(Number.isFinite) ? ';g=' + gaps.map(gap => Number.isFinite(gap) ? gap.toPrecision(10) : '').join(',') : '');
-    button.textContent = '결과 공유하기';
-    button.onclick = () => openShareDialog({heading: '결과 공유하기', message: '나와 닮은 원신 캐릭터 · ' + characters[0].name, url: url.href});
+    open({message: '나와 닮은 원신 캐릭터 · ' + characters[0].name, url: url.href, saveImage}, 'result');
   }
 
-  const originalHome = atHome;
-  const originalResult = renderResult;
-  atHome = (focus) => { originalHome(focus); addHomeShare(); };
-  renderResult = (characters, gaps = [], shared = false) => {
-    originalResult(characters, gaps, shared);
-    addResultShare(characters, gaps);
-  };
-  if (initialShare) addResultShare(initialShare.characters, initialShare.gaps);
-  else addHomeShare();
+  return {openTest, openResult};
 })();
+
+if (initialShare) renderResult(initialShare.characters,initialShare.gaps,true);
+else atHome(false);
+
 </script></body></html>
