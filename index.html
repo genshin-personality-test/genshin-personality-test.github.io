@@ -681,6 +681,7 @@ function portraitMarkup(character, large = false) {
 function profileMarkup(character, intro = character.intro) {
   return `<div class="profile-copy">${intro ? `<p class="profile-intro">${clean(intro)}</p>` : ""}
     ${character.profile.map(paragraph => profileParagraph(character, paragraph)).join("")}
+    ${character.id === "nicole" ? `<p class="profile-source">공식 영상 · <a href="https://www.youtube.com/watch?v=l5lKuR49jNM" target="_blank" rel="noopener noreferrer">[PV] 침묵의 금빛 현</a> · <a href="https://www.youtube.com/watch?v=T80M1-9jN0E" target="_blank" rel="noopener noreferrer">[트레일러] 역대급 모험 이야기</a></p>` : ""}
     ${character.profileSources?.length ? `<p class="profile-source">참고 자료 · ${character.profileSources.map(([label,url]) => `<a href="${clean(url)}" target="_blank" rel="noopener noreferrer">${clean(label)}</a>`).join(" · ")}</p>` : ""}</div>`;
 }
 
