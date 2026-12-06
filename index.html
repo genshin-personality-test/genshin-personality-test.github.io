@@ -327,7 +327,8 @@ let answers = {}, extraPath = [], view = "home", position = 0, noticeTimer;
 const initialShare = parseShare();
 function parseShare() {
   if (!location.hash.startsWith("#result=")) return null;
-  const [rawIds, gapPart] = location.hash.slice(8).split(";");
+  const [rawIds, ...parts] = location.hash.slice(8).split(";");
+  const gapPart = parts.find(part => part.startsWith("g="));
   const ids = [...new Set(rawIds.split(",").slice(0,3))];
   const characters = ids.map(id => roster.find(character => character.id === id)).filter(Boolean);
   const gaps = characters.length === ids.length && gapPart?.startsWith("g=")
@@ -335,8 +336,33 @@ function parseShare() {
       const gap = Number(value);
       return value && Number.isFinite(gap) && gap >= 0 ? gap : null;
     }) : [];
-  return characters.length ? {characters,gaps} : null;
+  if (!characters.length) return null;
+  const resultPart = characters.length === ids.length && parts.find(part => part.startsWith("v1="));
+  const details = resultPart ? parseResultDetails(resultPart.slice(3), characters.length) : null;
+  return {characters, gaps, details};
 }
+function parseResultDetails(value, candidateCount) {
+  if (value.length > 160) return null;
+  const [rawCount, ...groups] = value.split("/");
+  if (!/^\d{1,2}$/.test(rawCount) || groups.length !== candidateCount) return null;
+  const answered = Number(rawCount);
+  if (answered > allQuestions.length) return null;
+  const examples = groups.map((group, index) => group ? group.split(",").map(card =>
+    card.split("+").map(ref => {
+      const match = /^([a-z]\d{1,2}):([0-9])$/.exec(ref);
+      if (!match) return null;
+      const question = allQuestions.find(item => item.id === match[1]);
+      const answer = Number(match[2]);
+      return question?.options[answer] ? {question, answer, ref} : null;
+    })
+  ) : []);
+  if (examples.some((cards, index) => {
+    const entries = cards.flat();
+    return entries.length > (index === 0 ? 2 : 1) || entries.includes(null);
+  })) return null;
+  return {answered, examples};
+}
+
 function focusHeading() {
   app.querySelector("h1")?.focus({preventScroll:true});
   window.scrollTo(0,0);
@@ -533,7 +559,7 @@ function reasonsFor(character, rival, limit = 2) {
     const rivalScore = rival ? rival.affinities[question.id][answer] * weight : 0;
     if (score <= .025) return [];
     return [{...reasonCopy(character, question, option, answer), topic:question.topic,
-      text:option.text, score, edge:score - rivalScore}];
+      text:option.text, ref:question.id + ":" + answer, score, edge:score - rivalScore}];
   }).sort((a,b) => rival ? b.edge - a.edge || b.score - a.score : b.score - a.score);
   const titles = new Set();
   const distinct = ranked.filter(reason => {
@@ -546,6 +572,20 @@ function reasonsFor(character, rival, limit = 2) {
     ...reason,
     examples: selected.filter(example => example.title === reason.title)
   }));
+}
+
+function restoreEvidence(character, cards) {
+  return cards.map(entries => {
+    const {question, answer} = entries[0];
+    return {
+      ...reasonCopy(character, question, question.options[answer], answer),
+      examples: entries.map(({question, answer, ref}) => ({
+        topic: question.topic,
+        text: question.options[answer].text,
+        ref
+      }))
+    };
+  });
 }
 
 function evidenceList(reasons, character) {
@@ -697,19 +737,19 @@ document.addEventListener("selectionchange",() => {
   }
 });
 
-function renderResult(characters, gaps = [], shared = false) {
+function renderResult(characters, gaps = [], shared = false, details = null) {
   view = "result";
   const [winner] = characters;
   const canContinueWithDetail = !shared && questions === coreQuestions;
   document.body.dataset.theme = resultTheme(winner);
   const candidates = characters.map((character, index) => {
     const distance = index ? gapLabel(gaps[index-1] ?? null) : null;
-    return {character, distance, evidence: shared ? [] : reasonsFor(character, index ? winner : null, index ? 1 : 2)};
+    return {character, distance, evidence: shared ? restoreEvidence(character, details?.examples[index] ?? []) : reasonsFor(character, index ? winner : null, index ? 1 : 2)};
   });
   const winnerEvidence = candidates[0].evidence;
   const profileLead = shortProfile(winner);
   const profileRest = winner.intro.slice(profileLead.length).trim();
-  const answered = allQuestions.filter(question => Number.isInteger(answers[question.id]) && answers[question.id] >= 0).length;
+  const answered = shared ? details?.answered ?? null : allQuestions.filter(question => Number.isInteger(answers[question.id]) && answers[question.id] >= 0).length;
 
   const secondary = ({character, distance, evidence}, index) => `<article class="other">
     <p class="result-rank">${index+2}위 · ${clean(distance.title)}</p>
@@ -719,7 +759,7 @@ function renderResult(characters, gaps = [], shared = false) {
   show(`<section class="panel frame result-top">
     <div class="result-banner">
       ${resultBackground(winner)}
-      <p class="kicker">${shared ? "공유된 티바트 성격 결과" : "1위 · 가장 닮은 캐릭터"}</p>
+      <p class="kicker">${shared && !details ? "공유된 티바트 성격 결과" : "1위 · 가장 닮은 캐릭터"}</p>
       <div class="result-hero">${portraitMarkup(winner,true)}<div class="result-id">
         <h1 tabindex="-1">${clean(winner.name)}</h1>
         ${resultElement(winner) ? `<span class="result-element">${clean(resultElement(winner))}</span>` : ""}
@@ -728,7 +768,7 @@ function renderResult(characters, gaps = [], shared = false) {
     </div>
     <div class="result-body">
     <section class="match-section" aria-labelledby="match-heading">
-      <h2 id="match-heading">${shared || !winnerEvidence.length ? "닮은 성향" : "왜 " + clean(winner.name) + matchParticle(winner.name) + " 닮았을까요?"}</h2>
+      <h2 id="match-heading">${!winnerEvidence.length ? "닮은 성향" : "왜 " + clean(winner.name) + matchParticle(winner.name) + " 닮았을까요?"}</h2>
       ${winnerEvidence.length ? evidenceList(winnerEvidence,winner) : sharedTraitList(winner)}
     </section>
     <section class="result-profile" aria-labelledby="result-profile-heading">
@@ -737,7 +777,7 @@ function renderResult(characters, gaps = [], shared = false) {
       <details><summary>캐릭터 이야기 더 보기</summary>${profileMarkup(winner,profileRest)}</details>
     </section>
     ${candidates.length > 1 ? `<h2>다른 가까운 후보</h2><div class="others result-candidates">${candidates.slice(1).map(secondary).join("")}</div>` : ""}
-    ${shared ? "" : `<p class="result-basis">고른 답 ${answered}개를 바탕으로 비교했어요. 점수 차이는 100점 환산 기준이에요.</p>`}
+    ${answered === null ? "" : `<p class="result-basis">고른 답 ${answered}개를 바탕으로 비교했어요. 점수 차이는 100점 환산 기준이에요.</p>`}
     ${canContinueWithDetail ? `<section class="result-profile" aria-labelledby="continue-detail-heading">
       <h2 id="continue-detail-heading">더 자세히 풀어볼까요?</h2>
       <p class="profile-intro">앞서 고른 답을 가져와요. 13번부터 이어 풀고 결과를 다시 확인해 보세요.</p>
@@ -755,7 +795,7 @@ function renderResult(characters, gaps = [], shared = false) {
   document.getElementById("continue-detail")?.addEventListener("click", continueWithDetail);
   document.getElementById("answers")?.addEventListener("click", () => { position = questions.length - 1; renderQuestion(); });
   document.getElementById("share-result").onclick = () => sharing.openResult(
-    characters, gaps, () => saveResultImage(candidates, shared ? 0 : answered)
+    characters, gaps, answered, candidates, () => saveResultImage(candidates, answered ?? 0)
   );
   document.getElementById("share-test").onclick = sharing.openTest;
 }
@@ -1099,7 +1139,7 @@ document.getElementById("brand").onclick = () => {
 };
 window.addEventListener("hashchange", () => {
   const shared = parseShare();
-  if (shared) renderResult(shared.characters,shared.gaps,true);
+  if (shared) renderResult(shared.characters,shared.gaps,true,shared.details);
   else if (view === "result") atHome();
 });
 const versionLabel = document.getElementById("game-version");
@@ -1274,11 +1314,15 @@ const sharing = (() => {
     }, 'test');
   }
 
-  function openResult(characters, gaps, saveImage) {
+  function openResult(characters, gaps, answered, candidates, saveImage) {
     const url = new URL('result/' + encodeURIComponent(characters[0].id) + '/', testUrl);
     const result = characters.map(character => character.id).join(',')
-      + (gaps.some(Number.isFinite) ? ';g=' + gaps.map(gap => Number.isFinite(gap) ? gap.toPrecision(10) : '').join(',') : '');
-    url.searchParams.set('r', result);
+      + (gaps.some(Number.isFinite) ? ';g=' + gaps.map(gap => Number.isFinite(gap) ? String(gap) : '').join(',') : '');
+    const evidence = candidates.map(({evidence}) => evidence.map(reason =>
+      reason.examples.map(example => example.ref).join('+')
+    ).join(','));
+    const snapshot = answered === null ? '' : ';v1=' + [answered, ...evidence].join('/');
+    url.searchParams.set('r', result + snapshot);
     const winner = characters[0];
     open({
       url: url.href,
@@ -1297,7 +1341,7 @@ const sharing = (() => {
   return {openTest, openResult};
 })();
 
-if (initialShare) renderResult(initialShare.characters,initialShare.gaps,true);
+if (initialShare) renderResult(initialShare.characters,initialShare.gaps,true,initialShare.details);
 else atHome(false);
 
 </script></body></html>
