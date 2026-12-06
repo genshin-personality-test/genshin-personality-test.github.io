@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b2428"><meta name="description" content="12가지 상황에 답하고 123명의 원신 캐릭터 중 나와 가장 닮은 인물을 찾아보세요."><meta property="og:title" content="티바트에서 나와 닮은 사람은?"><meta property="og:description" content="12가지 상황으로 찾아보는 나의 원신 캐릭터.">
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b2428"><meta name="description" content="원신 속 캐릭터 중 누가 당신과 닮았을까요? 일상 속 여러 상황에서 당신이라면 어떻게 할지 골라 보세요."><meta property="og:title" content="원신 캐릭터 성격 테스트"><meta property="og:description" content="원신 속 캐릭터 중 누가 당신과 닮았을까요? 일상 속 여러 상황에서 당신이라면 어떻게 할지 골라 보세요.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://genshin-personality-test.github.io/">
 <meta property="og:image" content="https://genshin-personality-test.github.io/share/test.jpg">
@@ -7,7 +7,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="800">
 <meta property="og:image:alt" content="캐릭터 초상화 벽을 바라보는 인물">
-<title>티바트에서 나와 닮은 사람은?</title>
+<title>원신 캐릭터 성격 테스트</title>
 <script async src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js" integrity="sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj" crossorigin="anonymous" data-kakao-key="fb33d7244596aa18eed45ddce0890e7c"></script>
 <style>
 :root{color-scheme:dark;--bg:#0a2024;--ink:#f5ead1;--muted:#aec9c4;--gold:#edca83;--border:#8eb9b144;--teal:#163637;--display:Georgia,"Batang","바탕",serif;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
@@ -352,8 +352,8 @@ function clearSharedHash() {
 function atHome(focus = true) {
   view = "home";
   show(`<section class="hero"><span class="compass" aria-hidden="true">✦</span><div class="hero-copy">
-    <p class="kicker">원신 성격 테스트</p><h1 tabindex="-1">티바트에서<br>나와 닮은 <em>사람은?</em></h1>
-    <p class="intro">약속이 틀어졌을 때, 친구가 힘들 때, 주말에 짬이 났을 때. 평소의 나라면 어떻게 할까요?</p>
+    <h1 tabindex="-1">원신 캐릭터<br><em>성격 테스트</em></h1>
+    <p class="intro">원신 속 캐릭터 중 누가 당신과 닮았을까요? 일상 속 여러 상황에서 당신이라면 어떻게 할지 골라 보세요.</p>
     <div class="mode-actions"><button class="primary" id="start" type="button">빠르게 풀기 · 12문항</button><button class="subtle" id="start-detail" type="button">자세히 풀기 · 24문항</button><button class="quiet" id="share-home" type="button">테스트 공유하기</button></div>
     <p class="hero-meta"><span>원신 ${clean(gameVersion)} 반영 중</span><span>캐릭터 ${roster.length}명</span></p></div></section>`,focus);
   document.getElementById("start").onclick = () => start(coreQuestions);
@@ -1264,8 +1264,8 @@ const sharing = (() => {
     open({
       url: url.href,
       card: {
-        title: '티바트에서 나와 닮은 사람은?',
-        description: '12가지 상황으로 찾아보는 나의 원신 캐릭터.',
+        title: '원신 캐릭터 성격 테스트',
+        description: '원신 속 캐릭터 중 누가 당신과 닮았을까요? 일상 속 여러 상황에서 당신이라면 어떻게 할지 골라 보세요.',
         imageUrl: new URL('share/test.jpg', testUrl).href,
         imageWidth: 1200,
         imageHeight: 800
